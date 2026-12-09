@@ -1,5 +1,22 @@
 import { clientHubLanguages } from "/client-hub-languages.mjs";
 
+const assistance = {
+  en: ["Language assistance", "Translating…", "Some text could not be translated. Please try again."],
+  "zh-Hans": ["语言协助", "正在翻译…", "部分内容无法翻译，请重试。"],
+  hi: ["भाषा सहायता", "अनुवाद हो रहा है…", "कुछ पाठ का अनुवाद नहीं हो सका। कृपया फिर प्रयास करें।"],
+  es: ["Asistencia lingüística", "Traduciendo…", "No se pudo traducir parte del texto. Inténtelo de nuevo."],
+  fr: ["Assistance linguistique", "Traduction en cours…", "Certains textes n’ont pas pu être traduits. Veuillez réessayer."],
+  ar: ["المساعدة اللغوية", "جارٍ الترجمة…", "تعذرت ترجمة بعض النصوص. يُرجى المحاولة مرة أخرى."],
+  bn: ["ভাষা সহায়তা", "অনুবাদ হচ্ছে…", "কিছু লেখা অনুবাদ করা যায়নি। আবার চেষ্টা করুন।"],
+  pt: ["Assistência linguística", "Traduzindo…", "Parte do texto não pôde ser traduzida. Tente novamente."],
+  ru: ["Языковая помощь", "Идёт перевод…", "Часть текста не удалось перевести. Повторите попытку."],
+  ur: ["زبان کی معاونت", "ترجمہ ہو رہا ہے…", "کچھ متن کا ترجمہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔"],
+  id: ["Bantuan bahasa", "Menerjemahkan…", "Sebagian teks tidak dapat diterjemahkan. Coba lagi."],
+  de: ["Sprachunterstützung", "Wird übersetzt…", "Ein Teil des Textes konnte nicht übersetzt werden. Bitte erneut versuchen."],
+  ja: ["言語サポート", "翻訳中…", "一部のテキストを翻訳できませんでした。もう一度お試しください。"],
+  "ar-EG": ["المساعدة اللغوية", "جاري الترجمة…", "في نصوص ما اتترجمتش. حاول تاني."],
+};
+
 const pages = ["index", "about", "services", "guest-seating", "money-table", "celebration-accessories", "inquiry", "privacy", "blog"];
 const route = location.pathname.replace(/\/$/, "") || "/";
 const slug = route === "/" ? "index" : route.slice(1).replace(/\.html$/, "");
@@ -11,6 +28,7 @@ if (path) {
   bar.innerHTML = `<label for="hmp-public-language">Language assistance</label><select id="hmp-public-language" aria-label="Choose website language"></select><span class="language-assistance__status" role="status" aria-live="polite"></span>`;
   const selector = bar.querySelector("select");
   const status = bar.querySelector(".language-assistance__status");
+  const label = bar.querySelector("label");
   for (const [code, english, local] of clientHubLanguages) {
     const option = document.createElement("option");
     option.value = code;
@@ -61,14 +79,18 @@ if (path) {
   let generation = 0;
   const apply = async (language) => {
     const current = ++generation;
+    const copy = assistance[language] || assistance.en;
+    label.textContent = copy[0];
+    bar.setAttribute("aria-label", copy[0]);
+    selector.setAttribute("aria-label", copy[0]);
     for (const entry of entries) if (entry.connected()) entry.set(entry.source);
     document.documentElement.lang = language;
     document.documentElement.dir = ["ar", "ar-EG", "ur"].includes(language) ? "rtl" : "ltr";
     if (language === "en") { status.textContent = ""; return; }
-    status.textContent = "Translating…";
+    status.textContent = copy[1];
     let allowed;
     try { allowed = new Set((await sourcePromise)[path === "/index.html" ? "/" : path]); }
-    catch { status.textContent = "Translation is temporarily unavailable."; return; }
+    catch { status.textContent = copy[2]; return; }
     const results = await Promise.allSettled(batches.map(async group => {
       const translatable = group.filter(entry => allowed.has(entry.source));
       if (!translatable.length) return;
@@ -85,7 +107,7 @@ if (path) {
         });
     }));
     const failures = results.filter(result => result.status === "rejected").length;
-    if (current === generation) status.textContent = failures ? "Some text could not be translated. Please try again." : "";
+    if (current === generation) status.textContent = failures ? copy[2] : "";
   };
   selector.addEventListener("change", () => {
     try { localStorage.setItem("hmp-public-language", selector.value); } catch {}
