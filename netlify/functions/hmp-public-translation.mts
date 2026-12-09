@@ -6,6 +6,26 @@ import source from "./public-language-source.json";
 const languages = new Set(["zh-Hans", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ur", "id", "de", "ja", "ar-EG"]);
 const pages = source as Record<string, string[]>;
 const windows = new Map<string, number[]>();
+const blogLiterals = ["HMP", "HMP Journal", "Read story", "Read the story ↗", "Close ×", "Featured story", "All stories", "The journal", "More stories are on the way.", "Check back as HMP shares moments from the events we love creating.", "Stories are temporarily unavailable.", "Please check back soon.", "View stories", "Weddings, galas, birthdays, and more.", "Thoughtful ways to welcome every guest.", "Planning, preparation, and purposeful details.", "Ideas and elevated touches for your event."];
+async function blogText(request: Request) {
+  const response = await fetch(new URL("/api/hmp-blog", request.url), { signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error("Blog unavailable");
+  const data = await response.json() as Record<string, any>;
+  const allowed = new Set(blogLiterals);
+  const add = (value: unknown) => { if (typeof value === "string" && value.length <= 2400) allowed.add(value.trim()); };
+  for (const value of data.settings?.categories || []) add(value);
+  add(data.settings?.title); add(data.settings?.subtitle);
+  for (const story of data.stories || []) {
+    add(story.title); add(story.summary);
+    add(story.content?.slice(0, 220)); add(story.content?.slice(0, 240));
+    add(`Video for ${story.title}`);
+    if (typeof story.content === "string") {
+      for (const paragraph of story.content.split(/\n\s*\n/))
+        for (const line of paragraph.split("\n")) add(line);
+    }
+  }
+  return allowed;
+}
 const reply = (value: unknown, status = 200) => Response.json(value, { status, headers: {
   "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
   "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
@@ -24,6 +44,10 @@ export default async (request: Request, context: Context) => {
   if (!languages.has(body.language || "") || !pages[page]) return reply({ error: "Unsupported page or language." }, 400);
   const texts = body.texts;
   const allowed = new Set(pages[page]);
+  if (page === "/blog.html") {
+    try { for (const item of await blogText(request)) allowed.add(item); }
+    catch { return reply({ error: "Blog translation is temporarily unavailable." }, 503); }
+  }
   if (!Array.isArray(texts) || texts.length < 1 || texts.length > 35 ||
       texts.some(item => typeof item !== "string" || item.length > 2400 || !allowed.has(item)) ||
       texts.reduce((sum, item) => sum + item.length, 0) > 7000)

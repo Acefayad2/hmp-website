@@ -21,6 +21,7 @@ function render(){
   const shown=active==="all"?stories:stories.filter(story=>story.category===active);
   grid.innerHTML=shown.length?shown.map(card).join(""):`<div class="blog-empty"><p class="eyebrow">The journal</p><h3>More stories are on the way.</h3><p>Check back as HMP shares moments from the events we love creating.</p></div>`;
   document.querySelectorAll("[data-filter]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.filter===active)));
+  document.dispatchEvent(new Event("hmp:public-language-content"));
 }
 function openStory(story){
   const dialog=document.createElement("dialog");dialog.className="blog-story-dialog";
@@ -29,6 +30,7 @@ function openStory(story){
   dialog.querySelector("button").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>dialog.remove());
   dialog.showModal();
+  document.dispatchEvent(new Event("hmp:public-language-content"));
 }
 grid.addEventListener("click",event=>{const button=event.target.closest("[data-read]");if(button){const story=stories.find(x=>x.id===button.dataset.read);if(story)openStory(story);}});
 document.querySelector("#blog-filters").addEventListener("click",event=>{const button=event.target.closest("[data-filter]");if(!button)return;active=button.dataset.filter;render();});
