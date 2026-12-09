@@ -38,52 +38,66 @@ if (path) {
   document.body.prepend(bar);
   const skip = "script, style, noscript, svg, .language-assistance, [translate='no'], [contenteditable], option";
   const entries = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (!node.parentElement || node.parentElement.closest(skip)) continue;
-    const text = node.textContent.trim();
-    if (!text || text.length > 2400) continue;
-    const source = node.textContent;
-    entries.push({ source: source.trim(), connected: () => node.isConnected,
-      set: value => {
-        const leading = source.match(/^\s*/)?.[0] || "";
-        const trailing = source.match(/\s*$/)?.[0] || "";
-        node.textContent = leading + value + trailing;
-      } });
-  }
-  for (const element of document.body.querySelectorAll("[placeholder], [aria-label], [title], input[type='submit'], input[type='button']")) {
-    if (element.closest(skip)) continue;
-    for (const name of ["placeholder", "aria-label", "title", "value"]) {
-      if (!element.hasAttribute(name) || (name === "value" && !["submit", "button"].includes(element.type))) continue;
-      const source = element.getAttribute(name);
-      if (!source?.trim() || source.length > 2400) continue;
-      entries.push({ source: source.trim(), connected: () => element.isConnected,
-        set: value => element.setAttribute(name, value) });
+  const seenText = new WeakSet();
+  const seenAttributes = new WeakMap();
+  const collect = (dynamic = false) => {
+    const added = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (seenText.has(node) || !node.parentElement || node.parentElement.closest(skip)) continue;
+      const source = node.textContent;
+      if (!source.trim() || source.length > 2400) continue;
+      seenText.add(node);
+      const entry = { source: source.trim(), dynamic, connected: () => node.isConnected,
+        set: value => {
+          const leading = source.match(/^\s*/)?.[0] || "";
+          const trailing = source.match(/\s*$/)?.[0] || "";
+          node.textContent = leading + value + trailing;
+        } };
+      entries.push(entry); added.push(entry);
     }
-  }
-  const batches = [];
-  let batch = [], length = 0;
-  for (const entry of entries) {
-    const size = entry.source.length;
-    if (batch.length && (batch.length >= 35 || length + size > 7000)) {
-      batches.push(batch); batch = []; length = 0;
+    for (const element of document.body.querySelectorAll("[placeholder], [aria-label], [title], input[type='submit'], input[type='button']")) {
+      if (element.closest(skip)) continue;
+      const seen = seenAttributes.get(element) || new Set();
+      for (const name of ["placeholder", "aria-label", "title", "value"]) {
+        if (seen.has(name) || !element.hasAttribute(name) || (name === "value" && !["submit", "button"].includes(element.type))) continue;
+        const source = element.getAttribute(name);
+        if (!source?.trim() || source.length > 2400) continue;
+        seen.add(name);
+        const entry = { source: source.trim(), dynamic, connected: () => element.isConnected,
+          set: value => element.setAttribute(name, value) };
+        entries.push(entry); added.push(entry);
+      }
+      seenAttributes.set(element, seen);
     }
-    batch.push(entry); length += size;
-  }
-  if (batch.length) batches.push(batch);
+    return added;
+  };
+  collect(path === "/blog.html");
+  const makeBatches = (items) => {
+    const batches = [];
+    let batch = [], length = 0;
+    for (const entry of items) {
+      if (batch.length && (batch.length >= 35 || length + entry.source.length > 7000)) {
+        batches.push(batch); batch = []; length = 0;
+      }
+      batch.push(entry); length += entry.source.length;
+    }
+    if (batch.length) batches.push(batch);
+    return batches;
+  };
   const sourcePromise = fetch("/public-language-source.json").then(response => {
     if (!response.ok) throw new Error("Language source unavailable");
     return response.json();
   });
   let generation = 0;
-  const apply = async (language) => {
-    const current = ++generation;
+  const apply = async (language, subset = entries) => {
+    const current = subset === entries ? ++generation : generation;
     const copy = assistance[language] || assistance.en;
     label.textContent = copy[0];
     bar.setAttribute("aria-label", copy[0]);
     selector.setAttribute("aria-label", copy[0]);
-    for (const entry of entries) if (entry.connected()) entry.set(entry.source);
+    if (subset === entries) for (const entry of subset) if (entry.connected()) entry.set(entry.source);
     document.documentElement.lang = language;
     document.documentElement.dir = ["ar", "ar-EG", "ur"].includes(language) ? "rtl" : "ltr";
     if (language === "en") { status.textContent = ""; return; }
@@ -91,8 +105,8 @@ if (path) {
     let allowed;
     try { allowed = new Set((await sourcePromise)[path === "/index.html" ? "/" : path]); }
     catch { status.textContent = copy[2]; return; }
-    const results = await Promise.allSettled(batches.map(async group => {
-      const translatable = group.filter(entry => allowed.has(entry.source));
+    const results = await Promise.allSettled(makeBatches(subset).map(async group => {
+      const translatable = group.filter(entry => allowed.has(entry.source) || (path === "/blog.html" && entry.dynamic));
       if (!translatable.length) return;
         const response = await fetch("/api/hmp-public-translation", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -112,6 +126,10 @@ if (path) {
   selector.addEventListener("change", () => {
     try { localStorage.setItem("hmp-public-language", selector.value); } catch {}
     apply(selector.value);
+  });
+  document.addEventListener("hmp:public-language-content", () => {
+    const added = collect(true);
+    if (added.length && selector.value !== "en") apply(selector.value, added);
   });
   let saved = "en";
   try { saved = localStorage.getItem("hmp-public-language") || "en"; } catch {}
