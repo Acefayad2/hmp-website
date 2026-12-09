@@ -1,6 +1,8 @@
 import { build } from "esbuild";
 import { copyFile, mkdir, rm } from "node:fs/promises";
 
+await import("./build-public-language-source.mjs");
+
 const outputDirectory = process.env.HMP_BUILD_DIR || "dist";
 await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(`${outputDirectory}/assets/brand`, { recursive: true });
@@ -20,6 +22,9 @@ const productionFiles = [
   "conversation.css",
   "conversation.js",
   "client-hub-languages.mjs",
+  "public-language.js",
+  "public-language.css",
+  "public-language-source.json",
   "client-hub.js",
   "document-versions.mjs",
   "document-expiry.mjs",

@@ -1,0 +1,32 @@
+.language-assistance {
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .45rem max(1rem, calc((100vw - 1200px) / 2));
+  background: #f9f3ed;
+  color: #604344;
+  border-bottom: 1px solid #eadbd4;
+  font-family: inherit;
+  font-size: .85rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.language-assistance select {
+  max-width: min(100%, 18rem);
+  padding: .3rem .5rem;
+  border: 1px solid #ad9290;
+  border-radius: .4rem;
+  background: #fffaf5;
+  color: #604344;
+  font: inherit;
+}
+.language-assistance select:focus-visible { outline: 3px solid #a97748; outline-offset: 2px; }
+.language-assistance__status { font-size: .8rem; }
+@media (max-width: 600px) {
+  .language-assistance { justify-content: center; padding: .5rem; }
+  .language-assistance select { flex: 1; }
+}
