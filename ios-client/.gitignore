@@ -1,0 +1,6 @@
+*.xcuserstate
+xcuserdata/
+build/
+DerivedData/
+*.ipa
+*.xcarchive
