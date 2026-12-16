@@ -4,6 +4,7 @@ import WebKit
 private enum Brand {
     static let plum = Color(red: 0.38, green: 0.27, blue: 0.28)
     static let cream = Color(red: 0.99, green: 0.96, blue: 0.93)
+    static let ink = Color(red: 0.20, green: 0.14, blue: 0.15)
 }
 
 struct ClientHome: View {
@@ -45,40 +46,59 @@ struct ClientHome: View {
             }
         }
         .tint(Brand.plum)
+        .preferredColorScheme(.light)
     }
 
     private var welcome: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image("HMPLogo")
-                .resizable().scaledToFit().frame(maxWidth: 230, maxHeight: 150)
-                .accessibilityLabel("HMP Luxury Event Services")
-            Text("Your Event Hub")
-                .font(.system(size: 34, weight: .semibold, design: .serif))
-                .foregroundStyle(Brand.plum)
-            Text("Open the private link HMP sent you to see messages, event documents, and Guest Seating.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            TextField("Paste your private HMP link", text: $linkText)
-                .textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never)
-                .autocorrectionDisabled().privacySensitive()
-                .padding().background(.white, in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityIdentifier("privateLinkField")
-            Button("Open Client Hub") { open(linkText) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                .accessibilityIdentifier("openClientHubButton")
-            Button("Paste from Clipboard") {
-                if let value = UIPasteboard.general.string { linkText = value; open(value) }
+        ScrollView {
+            VStack(spacing: 20) {
+                Image("HMPLogo")
+                    .resizable().scaledToFit().frame(maxWidth: 230, maxHeight: 150)
+                    .accessibilityLabel("HMP Luxury Event Services")
+                Text("Your Event Hub")
+                    .font(.system(.largeTitle, design: .serif, weight: .bold))
+                    .foregroundStyle(Brand.ink)
+                Text("Open the private link HMP sent you to see messages, event documents, and Guest Seating.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Brand.ink)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Private HMP link")
+                        .font(.headline)
+                        .foregroundStyle(Brand.ink)
+                    TextField("", text: $linkText, prompt: Text("Paste your private HMP link").foregroundColor(Brand.plum))
+                        .textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never)
+                        .autocorrectionDisabled().privacySensitive()
+                        .font(.body)
+                        .foregroundStyle(Brand.ink)
+                        .padding()
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Brand.plum, lineWidth: 1.5))
+                        .accessibilityIdentifier("privateLinkField")
+                }
+                Button("Open Client Hub") { open(linkText) }
+                    .font(.headline)
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .accessibilityIdentifier("openClientHubButton")
+                Button("Paste from Clipboard") {
+                    if let value = UIPasteboard.general.string { linkText = value; open(value) }
+                }
+                .font(.body.weight(.semibold))
+                .buttonStyle(.bordered)
+                .frame(minHeight: 48)
+                Text("Your six-digit PIN is still required. Keep your private link confidential.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Brand.ink)
+                Link("Need help? Contact HMP", destination: URL(string: "mailto:info@hmpeds.com")!)
+                    .font(.body.weight(.semibold))
+                    .padding(.top, 8)
             }
-            .buttonStyle(.bordered)
-            Text("Your six-digit PIN is still required. Keep your private link confidential.")
-                .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Spacer()
-            Link("Need help? Contact HMP", destination: URL(string: "mailto:info@hmpeds.com")!)
-                .font(.footnote).padding(.bottom, 18)
+            .padding(26)
+            .frame(maxWidth: 500)
+            .frame(maxWidth: .infinity)
         }
-        .padding(26)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.cream.ignoresSafeArea())
         .alert("That link is not valid", isPresented: $showInvalidLink) {
             Button("OK", role: .cancel) {}

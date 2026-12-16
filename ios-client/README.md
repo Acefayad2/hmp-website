@@ -8,7 +8,7 @@ The iOS app opens the existing private Client Hub. The same HMP service handles 
 2. Run `xcodegen generate` in this folder.
 3. Open `HMPClientHub.xcodeproj`, select the `HMPClientHub` scheme, and run on an iPhone simulator.
 
-The bundle identifier is `com.hmpeds.clienthub`. It is registered under Jacob's Apple team (`TX69NKN54N`) with App Store Connect app ID `6847983986`. Version 1.0 build 1 is available to the HMP Internal TestFlight group. The project uses automatic signing and does not contain any production secrets.
+The bundle identifier is `com.hmpeds.clienthub`. It is registered under Jacob's Apple team (`TX69NKN54N`) with App Store Connect app ID `6847983986`. Version 1.0 build 2 improves the login screen's text size and contrast for the HMP Internal TestFlight group. The project uses automatic signing and does not contain any production secrets.
 
 ## Private link
 
