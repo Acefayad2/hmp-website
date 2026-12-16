@@ -135,15 +135,21 @@ footer a { color:var(--ink); }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; } }
 /* Client authentication stays within the existing private conversation panel. */
-.client-pin-form { padding: 28px; }
+.client-pin-form { padding: 28px; color: #2e2022; font-size: 1.125rem; }
 .client-pin-form[hidden], .client-sign-out[hidden] { display: none; }
-.client-pin-form label { display: block; margin: 18px 0 8px; font-weight: bold; }
-.client-pin-form input { width: 100%; min-height: 48px; padding: 12px; border: 1px solid #bda9a0; border-radius: 12px; background: #fffaf5; color: #4d3232; font: inherit; font-size: 20px; }
-.client-pin-form button, .client-sign-out { min-height: 44px; padding: 12px 20px; border: 1px solid #604545; border-radius: 999px; color: #fff; background: #604545; font: inherit; cursor: pointer; }
+.client-pin-form label { display: block; margin: 18px 0 8px; font-size: 1.125rem; font-weight: 700; }
+.client-pin-form input { width: 100%; min-height: 54px; padding: 12px; border: 2px solid #765659; border-radius: 12px; background: #fff; color: #2e2022; font: inherit; font-size: 22px; }
+.client-pin-form input:focus-visible { outline: 3px solid #a16c3e; outline-offset: 2px; }
+.client-pin-form button, .client-sign-out { min-height: 52px; padding: 12px 20px; border: 1px solid #604545; border-radius: 999px; color: #fff; background: #604545; font: 700 1.125rem/1.3 "Droid Serif",Georgia,serif; cursor: pointer; }
 .client-pin-form button:disabled { opacity: .6; cursor: wait; }
-.client-pin-form p { line-height: 1.6; }
+.client-pin-form p { line-height: 1.55; }
 .client-pin-form a { color: #604545; text-decoration: underline; }
 #client-pin-status { color: #9a2424; }
+@media (max-width: 800px) {
+  body:has(.client-pin-form:not([hidden])) .conversation-intro { display: none; }
+  body:has(.client-pin-form:not([hidden])) .conversation-shell { margin-top: 20px; }
+  .client-pin-form { padding: 22px; }
+}
 .client-sign-out { margin: 16px 24px 0; align-self: flex-end; }
 .client-hub-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; }
 .client-hub-controls[hidden] { display: none; }
