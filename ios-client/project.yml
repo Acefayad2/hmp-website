@@ -33,6 +33,9 @@ targets:
     platform: iOS
     sources:
       - path: HMPClientHubTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: 'YES'
     dependencies:
       - target: HMPClientHub
   HMPClientHubUITests:
@@ -40,5 +43,8 @@ targets:
     platform: iOS
     sources:
       - path: HMPClientHubUITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: 'YES'
     dependencies:
       - target: HMPClientHub
