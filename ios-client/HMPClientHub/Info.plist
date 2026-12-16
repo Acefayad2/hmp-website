@@ -8,6 +8,7 @@
   <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
   <key>CFBundleDisplayName</key><string>HMP Client Hub</string>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.hmpeds.clienthub</string><key>CFBundleURLSchemes</key><array><string>hmpclienthub</string></array></dict></array>
   <key>LSApplicationQueriesSchemes</key><array><string>mailto</string><string>tel</string></array>
   <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
