@@ -40,7 +40,7 @@ export function collectTranslatableText(roots) {
   return nodes;
 }
 
-export function translationBatches(nodes, maxItems = 35, maxCharacters = 7000) {
+export function translationBatches(nodes, maxItems = 16, maxCharacters = 3500) {
   const batches = [];
   let batch = [], size = 0;
   for (const node of nodes) {
