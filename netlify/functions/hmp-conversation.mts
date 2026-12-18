@@ -70,9 +70,10 @@ const sendAdminNotification = async (
   return response.ok;
 };
 
-const queueClientNotification = async (client: SupabaseClient, inquiry: Record<string, unknown>, kind: "client_message" | "client_signin", sourceId: string, emailAccepted = false) => {
+const queueClientNotification = async (client: SupabaseClient, inquiry: Record<string, unknown>, conversationId: string, kind: "client_message" | "client_signin", sourceId: string, emailAccepted = false) => {
   const {error} = await client.from("hmp_admin_notifications").upsert({
     ...(kind === "client_message" ? {client_message_id: sourceId} : {client_signin_id: sourceId}),
+    conversation_id: conversationId,
     client_name: cleanText(inquiry.client_name, 200) || "Client",
     title: cleanText(inquiry.service, 200) || "Client Hub",
     kind,
@@ -107,7 +108,7 @@ export const createConversationHandler = ({databaseFactory=getDatabase}={}) => a
   if (pinResponse) {
     const pinAction = new URL(request.url).searchParams.get("pin");
     if (pinResponse.ok && (pinAction === "login" || pinAction === "setup")) {
-      await queueClientNotification(client, inquiry, "client_signin", randomUUID()).catch((cause) =>
+      await queueClientNotification(client, inquiry, conversation.id, "client_signin", randomUUID()).catch((cause) =>
         console.error("Client Hub sign-in alert failed", cause));
     }
     return pinResponse;
@@ -237,7 +238,7 @@ export const createConversationHandler = ({databaseFactory=getDatabase}={}) => a
   await completeAttachmentUploads(client, attachments);
   await client.from("hmp_client_conversations").update({ last_message_at: now, last_sender: "client", updated_at: now }).eq("id", conversation.id);
   const emailAccepted = await sendAdminNotification(inquiry, inserted.id).catch(() => false);
-  await queueClientNotification(client, inquiry, "client_message", inserted.id, emailAccepted).catch((cause) =>
+  await queueClientNotification(client, inquiry, conversation.id, "client_message", inserted.id, emailAccepted).catch((cause) =>
     console.error("Client Hub message alert failed", cause));
   return json({ ok: true, message: { id: inserted.id, sender: inserted.sender, senderName: inserted.sender_name, body: inserted.body, attachments: inserted.attachments, createdAt: inserted.created_at } });
 };

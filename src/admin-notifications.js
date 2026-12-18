@@ -68,7 +68,7 @@ export function mountAdminNotifications({button, dialog, openDocument, fetchFn=f
       const response=await fetchFn("/api/hmp-notifications",{credentials:"same-origin",cache:"no-store"});
       if(!response.ok) throw new Error("Notifications could not be loaded. Please refresh.");
       rows=(await response.json()).notifications || [];render();
-      status.textContent=rows.length?"Showing up to 100 uncleared notifications. Read and cleared status are saved for your Admin account.":"No uncleared notifications. New guest-list uploads, reviews, form completions, and signatures will appear here.";
+      status.textContent=rows.length?"Showing up to 100 uncleared notifications. Read and cleared status are saved for your Admin account.":"No uncleared notifications. New Client Hub messages and sign-ins, Guest Seating changes, and completed documents will appear here.";
     } catch(error){status.textContent=error.message;button.textContent="Notifications · unavailable";}
     finally{loading=false;controls();}
   }

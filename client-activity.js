@@ -1,6 +1,6 @@
 import { parseProposal } from "./proposal-ui.js";
 
-export const clientActivityItems = (thread, formsById = new Map(), seatingItems = []) => {
+export const clientActivityItems = (thread, formsById = new Map(), seatingItems = [], hubItems = []) => {
   const items = [];
   for (const message of thread?.messages || []) {
     const document = message.sender === "admin" ? message.document : null;
@@ -27,5 +27,6 @@ export const clientActivityItems = (thread, formsById = new Map(), seatingItems 
     }
   }
   for (const item of seatingItems) items.push({ ...item, kind: "seating" });
+  for (const item of hubItems) items.push({ ...item, kind: "client_hub" });
   return items.sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || ""));
 };
