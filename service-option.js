@@ -124,7 +124,7 @@ const offeringKey = window.location.pathname.split("/").filter(Boolean).pop();
 const offering = offeringDetails[offeringKey];
 
 if (!offering) {
-  window.location.replace(offeringKey === "guest-directory" ? "/guest-seating" : "/services");
+  window.location.replace(offeringKey === "guest-directory" ? "/guest-seating" : "/#services");
 } else {
   const inquiryUrl = `/inquiry?service=${encodeURIComponent(offering.category)}&service-option=${encodeURIComponent(offering.title)}`;
   const pageTitle = `${offering.title} in Maryland | HMP`;
@@ -178,9 +178,8 @@ if (!offering) {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: "https://hmpeds.com/" },
-          { "@type": "ListItem", position: 2, name: "Services", item: "https://hmpeds.com/services" },
-          { "@type": "ListItem", position: 3, name: offering.category, item: `https://hmpeds.com${offering.parentUrl}` },
-          { "@type": "ListItem", position: 4, name: offering.title, item: pageUrl },
+          { "@type": "ListItem", position: 2, name: offering.category, item: `https://hmpeds.com${offering.parentUrl}` },
+          { "@type": "ListItem", position: 3, name: offering.title, item: pageUrl },
         ],
       },
     ],

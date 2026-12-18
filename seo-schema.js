@@ -7,14 +7,6 @@
       name: "About HMP Luxury Event Services",
       type: "AboutPage",
     },
-    "/services": {
-      name: "Event Services in Maryland",
-      type: "CollectionPage",
-      itemList: [
-        ["Guest Seating Experience", "/guest-seating"],
-        ["Money Table Services", "/money-table"],
-      ],
-    },
     "/guest-seating": {
       name: "Digital Guest Seating and Event Check-In",
       type: "Service",
@@ -96,9 +88,6 @@
 
   const breadcrumbItems = [{ name: "Home", url: `${origin}/` }];
   if (path !== "/") {
-    if (["/guest-seating", "/money-table"].includes(path)) {
-      breadcrumbItems.push({ name: "Services", url: `${origin}/services` });
-    }
     breadcrumbItems.push({ name: page.name, url });
   }
   graph.push({
