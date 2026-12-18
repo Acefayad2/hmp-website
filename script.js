@@ -540,7 +540,8 @@ document.querySelectorAll("[data-service-carousel]").forEach((carousel) => {
     activeIndex = (requestedIndex + slides.length) % slides.length;
     slides.forEach((slide, index) => {
       const active = index === activeIndex;
-      slide.hidden = !active;
+      slide.hidden = false;
+      slide.inert = !active;
       slide.classList.toggle("is-active", active);
       slide.setAttribute("aria-hidden", String(!active));
     });
