@@ -12,7 +12,7 @@
       href="https://fonts.googleapis.com/css2?family=Droid+Serif:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="conversation.css?v=20261218-rtl-translation" />
+    <link rel="stylesheet" href="conversation.css?v=20261218-language-scroll" />
     <link rel="stylesheet" href="attachment-preview.css?v=20260923-2" />
     <link rel="stylesheet" href="document-message.css?v=20261022-sharing" />
   </head>
@@ -64,11 +64,14 @@
             <div class="client-hub-language-menu">
               <label for="client-hub-language-search">Search languages</label>
               <input id="client-hub-language-search" type="search" autocomplete="off" placeholder="Search languages" />
-              <div id="client-hub-language-options" role="listbox" aria-label="Languages"></div>
+              <div class="client-hub-language-scroll-area">
+                <div id="client-hub-language-options" role="listbox" aria-label="Languages"></div>
+                <span class="client-hub-language-scroll-track" aria-hidden="true"><span id="client-hub-language-scroll-thumb"></span></span>
+              </div>
             </div>
           </details>
         </div>
-        <p class="client-hub-translation-status" id="client-hub-translation-status" role="status" hidden></p>
+        <div class="client-hub-translation-feedback"><p class="client-hub-translation-status" id="client-hub-translation-status" role="status" hidden></p><button id="client-hub-translation-retry" type="button" hidden>Retry translation</button></div>
         <nav class="hub-tabs" id="client-hub-tabs" aria-label="Client hub sections" hidden></nav>
         <section class="client-inquiry" id="client-inquiry" hidden aria-labelledby="client-inquiry-title">
           <h3 id="client-inquiry-title">Your inquiry form</h3>
@@ -96,6 +99,6 @@
       </section>
     </main>
     <footer><span>HMP Luxury Event Services</span><a href="mailto:info@hmpeds.com">info@hmpeds.com</a></footer>
-    <script type="module" src="conversation.js?v=20261218-rtl-translation"></script>
+    <script type="module" src="conversation.js?v=20261218-language-scroll"></script>
   </body>
 </html>

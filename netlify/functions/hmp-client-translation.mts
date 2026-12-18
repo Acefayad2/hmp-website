@@ -107,7 +107,7 @@ export const createClientTranslationHandler = ({ fetchFn = fetch, databaseFactor
       const signature = createHmac("sha256", serviceKey).update(`hmp-translation:v1:${timestamp}:${raw}`).digest("hex");
       const response = await fetchFn("https://seating.hmpeds.com/api/hmp-internal-translate", {
         method: "POST", headers: { "Content-Type": "application/json", "X-HMP-Timestamp": timestamp, "X-HMP-Signature": signature },
-        body: raw, signal: AbortSignal.timeout(35_000),
+        body: raw, signal: AbortSignal.timeout(55_000),
       });
       if (!response.ok) {
         if (attempt === 0 && [429, 500, 502, 503].includes(response.status)) continue;
