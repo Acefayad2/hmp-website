@@ -111,12 +111,12 @@ test("a slow image cannot finish an automatic transition after focus or leaving 
   }
 })
 
-test("services uses the baby-shower check-in image and ships it in the build", () => {
-  const services = readFileSync(new URL('../services.html', import.meta.url), 'utf8')
+test("the removed All Services page and its exclusive image are not shipped", () => {
   const build = readFileSync(new URL('../scripts/build-admin.mjs', import.meta.url), 'utf8')
   const asset = 'assets/guest-check-in-baby-shower.webp'
-  assert.ok(services.includes(`src="${asset}"`))
-  assert.ok(build.includes(`"${asset}"`))
+  assert.ok(!existsSync(new URL('../services.html', import.meta.url)))
+  assert.ok(!build.includes('"services.html"'))
+  assert.ok(!build.includes(`"${asset}"`))
   assert.ok(existsSync(new URL(`../${asset}`, import.meta.url)))
 })
 

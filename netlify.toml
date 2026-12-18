@@ -56,17 +56,27 @@
 
 [[redirects]]
   from = "/celebration-accessories"
-  to = "/services"
+  to = "/#services"
   status = 301
 
 [[redirects]]
   from = "/celebration-accessories.html"
-  to = "/services"
+  to = "/#services"
   status = 301
 
 [[redirects]]
   from = "/services/celebration-accessories/*"
-  to = "/services"
+  to = "/#services"
+  status = 301
+
+[[redirects]]
+  from = "/services"
+  to = "/#services"
+  status = 301
+
+[[redirects]]
+  from = "/services.html"
+  to = "/#services"
   status = 301
 
 [[redirects]]

@@ -1,7 +1,7 @@
 import { parse } from "parse5";
 import { readFile, writeFile } from "node:fs/promises";
 
-const pages = ["index.html", "about.html", "services.html", "guest-seating.html", "money-table.html", "celebration-accessories.html", "inquiry.html", "privacy.html", "blog.html"];
+const pages = ["index.html", "about.html", "guest-seating.html", "money-table.html", "celebration-accessories.html", "inquiry.html", "privacy.html", "blog.html"];
 const skip = new Set(["script", "style", "noscript", "svg", "option"]);
 const manifest = {};
 for (const file of pages) {

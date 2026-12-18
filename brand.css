@@ -330,15 +330,6 @@ h3,
     transform: translateX(3px);
   }
 
-  .services-dropdown .services-all {
-    margin-bottom: 6px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid rgba(96, 69, 69, 0.14);
-    border-radius: 11px 11px 4px 4px;
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
 }
 
 @media (min-width: 801px) and (max-width: 1100px) {
@@ -1459,12 +1450,6 @@ textarea:focus {
     font: 500 15px/1.35 var(--sans);
   }
 
-  .services-dropdown .services-all {
-    color: var(--plum);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
 
   .menu-toggle {
     min-width: 48px;
