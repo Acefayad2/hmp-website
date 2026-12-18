@@ -5,7 +5,7 @@ import {isSameOriginMutation} from "./_conversation-security.mts";
 import {validateDocumentTemplate} from "../../document-template.mjs";
 
 const json = (value:unknown,status=200) => Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
-export async function handler(request:Request) {
+async function handler(request:Request) {
   if (!["GET","POST"].includes(request.method)) return json({error:"Method not allowed"},405);
   if (request.method === "POST" && !isSameOriginMutation(request)) return json({error:"Invalid request origin"},403);
   const user = await getUser(request);
