@@ -242,6 +242,11 @@ dialog::backdrop { background: rgba(46,32,34,.62); backdrop-filter: blur(5px); }
 .client-conversation-actions .secondary-button { border-color: var(--line); color: var(--plum); }
 .client-conversation-actions .primary-button { width: auto; min-height: 42px; margin: 0; padding: 0 18px; }
 .client-conversation-card > .form-message { margin: 12px 0 0; }
+.client-hub-recipients { display: grid; gap: 8px; margin-top: 18px; }
+.client-hub-recipients label { font-weight: 700; color: var(--plum); }
+.client-hub-recipients textarea { width: 100%; min-height: 78px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; resize: vertical; font: inherit; }
+.client-hub-recipients p { margin: 0; color: var(--muted); font-size: 12px; }
+.client-hub-recipients button { justify-self: start; }
 
 .messages-workspace { margin-top: 38px; }
 .activity-detail { min-width:0; padding:28px; }

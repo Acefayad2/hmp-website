@@ -27,6 +27,7 @@ import {
   verifyAttachmentsExist,
 } from "./_conversation-attachments.mts";
 import { loadSmsDeliveries } from "./hmp-sms.mts";
+import { portalPinId } from "./_client-pin.mts";
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, {
@@ -173,6 +174,7 @@ const sendAccessLink = async (
   inquiry: Record<string, unknown>,
   link: string,
   fetchFn: typeof fetch = fetch,
+  additional = false,
 ) => {
   const apiKey = Netlify.env.get("RESEND_API_KEY");
   const from = hmpSender();
@@ -186,7 +188,7 @@ const sendAccessLink = async (
       to: [recipient],
       reply_to: hmpReplyTo(),
       subject: "Your new private HMP conversation link",
-      html: `<style>@import url("https://fonts.googleapis.com/css2?family=Droid+Serif:wght@400;700&display=swap");</style><div style="margin:0;background:#f8f1eb;padding:32px 16px;color:#4d3232;font-family:'Droid Serif',Georgia,serif"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #eadbd6;border-radius:20px;overflow:hidden"><div style="background:#734949;padding:28px;color:#fff"><p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase">HMP Luxury Event Services</p><h1 style="margin:0;font-family:Georgia,serif;font-size:30px;font-weight:500">Your new private link is ready.</h1></div><div style="padding:30px 28px;font-size:16px;line-height:1.7"><p>Hello ${escapeHtml(inquiry.client_name)},</p><p>Here is your new link to continue your private conversation with the HMP team. Your previous link and PIN are no longer active. Open this new link to choose your own 6-digit PIN. If you ever need to reset it, contact the HMP team.</p><p><a href="${escapeHtml(link)}" style="display:inline-block;background:#b67c42;color:#fff;text-decoration:none;padding:14px 22px;border-radius:999px;font-weight:bold">Open Client Portal</a></p><p style="color:#8b7272;font-size:13px">This link is unique to your inquiry. Please do not forward it.</p></div></div></div>`,
+      html: `<style>@import url("https://fonts.googleapis.com/css2?family=Droid+Serif:wght@400;700&display=swap");</style><div style="margin:0;background:#f8f1eb;padding:32px 16px;color:#4d3232;font-family:'Droid Serif',Georgia,serif"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #eadbd6;border-radius:20px;overflow:hidden"><div style="background:#734949;padding:28px;color:#fff"><p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase">HMP Luxury Event Services</p><h1 style="margin:0;font-family:Georgia,serif;font-size:30px;font-weight:500">Your private link is ready.</h1></div><div style="padding:30px 28px;font-size:16px;line-height:1.7"><p>Hello ${escapeHtml(inquiry.client_name)},</p><p>${additional ? "HMP has added you to this event's Client Hub. Please get the 6-digit PIN directly from the main client contact. HMP will not email the PIN to this address." : "Here is your new link to continue your private conversation with the HMP team. Your previous link and PIN are no longer active. Open this new link to choose your own 6-digit PIN. If you ever need to reset it, contact the HMP team."}</p><p><a href="${escapeHtml(link)}" style="display:inline-block;background:#b67c42;color:#fff;text-decoration:none;padding:14px 22px;border-radius:999px;font-weight:bold">Open Client Portal</a></p><p style="color:#8b7272;font-size:13px">This private link grants access to this event. Please do not forward it.</p></div></div></div>`,
     }),
   });
   if (!response.ok) console.error("Conversation link email failed", response.status);
@@ -241,6 +243,7 @@ export const createMessagesHandler = ({getUserFn = getUser, databaseFactory = ge
         notesVersion: inquiry.updated_at || null,
         clientName: inquiry.client_name || "Client",
         clientEmail: inquiry.email || "",
+        additionalEmails: row.additional_emails || [],
         clientPhone: inquiry.phone || "",
         service: inquiry.service || "Event inquiry",
         celebrationDate: inquiry.celebration_date || "",
@@ -518,6 +521,38 @@ export const createMessagesHandler = ({getUserFn = getUser, databaseFactory = ge
       .eq("id",conversationId).select("token_expires_at").maybeSingle();
     if (saveError || !saved) return json({error:"Expiration could not be saved."},502);
     return json({ok:true,expiresAt:saved.token_expires_at});
+  }
+
+  if (action === "save-additional-emails" || action === "invite-additional-emails") {
+    const inquiryId = cleanText(body.inquiryId, 36);
+    if (!uuidPattern.test(inquiryId)) return json({ error: "Invalid inquiry" }, 400);
+    const [{ data: inquiry, error: inquiryError }, { data: conversation, error: conversationError }] = await Promise.all([
+      client.from("hmp_admin_inquiries").select("email,client_name").eq("submission_id", inquiryId).maybeSingle(),
+      client.from("hmp_client_conversations").select("id,token_nonce,token_expires_at,revoked_at,archived_at,deleted_at,additional_emails").eq("inquiry_id", inquiryId).maybeSingle(),
+    ]);
+    if (inquiryError || conversationError) return json({ error: "Client Hub could not be loaded" }, 502);
+    if (!inquiry || !conversation) return json({ error: "Create the main Client Hub link first" }, 409);
+    if (conversation.revoked_at || conversation.archived_at || conversation.deleted_at || !(Date.parse(conversation.token_expires_at) > Date.now()))
+      return json({ error: "Restore an active Client Hub link first" }, 409);
+    if (action === "save-additional-emails") {
+      if (!Array.isArray(body.emails) || body.emails.length > 20) return json({ error: "Enter up to 20 email addresses" }, 400);
+      const emails = body.emails.map((value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "");
+      if (emails.some((value: string) => value.length > 320 || !emailPattern.test(value))) return json({ error: "Enter valid email addresses" }, 400);
+      const unique = [...new Set(emails)].filter((value) => value !== String(inquiry.email || "").trim().toLowerCase());
+      const { error } = await client.from("hmp_client_conversations").update({ additional_emails: unique, updated_at: new Date().toISOString() }).eq("id", conversation.id);
+      if (error) return json({ error: "Additional emails could not be saved" }, 502);
+      return json({ ok: true, additionalEmails: unique });
+    }
+    const emails = Array.isArray(conversation.additional_emails) ? conversation.additional_emails : [];
+    if (!emails.length) return json({ error: "Save additional emails first" }, 400);
+    const token = conversationToken(conversation.id, conversation.token_nonce);
+    const pinId = portalPinId(`message:${conversation.id}`, token);
+    const { data: pinRecord, error: pinError } = await client.from("hmp_client_portal_pins").select("pin_hash").eq("id", pinId).maybeSingle();
+    if (pinError) return json({ error: "PIN status could not be checked" }, 502);
+    if (!pinRecord?.pin_hash) return json({ error: "The main contact must set the PIN before additional links can be emailed" }, 409);
+    const link = `https://hmpeds.com/conversation#token=${token}`;
+    const results = await Promise.all(emails.map(async (recipient: string) => ({ recipient, sent: await sendAccessLink({ ...inquiry, email: recipient }, link, fetchFn, true).catch(() => false) })));
+    return json({ ok: true, results });
   }
 
   if (action === "create-link" || action === "send-link" || action === "reset-pin") {
