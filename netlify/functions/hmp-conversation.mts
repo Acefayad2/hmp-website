@@ -5,6 +5,8 @@ import {latestPublishedDocuments} from "../../document-versions.mjs";
 import {clientMessageAccess} from "../../document-expiry.mjs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
+import { normalizeInquiry } from "./hmp-dashboard.mts";
+import { inquiryFormFields } from "../../src/inquiry-details.js";
 import { readMessageHistory } from "./_message-history.mts";
 import { portalPinId, requireClientPin } from "./_client-pin.mts";
 import { isSameOriginMutation, tokenHash, validBearerToken } from "./_conversation-security.mts";
@@ -112,6 +114,11 @@ export const createConversationHandler = ({databaseFactory=getDatabase}={}) => a
   }
 
   if (request.method === "GET") {
+    const {data: inquiryAnswers, error: inquiryError} = await client.from("hmp_admin_inquiries")
+      .select("*").eq("submission_id", conversation.inquiry_id).maybeSingle();
+    if (inquiryError || !inquiryAnswers) return json({error:"Inquiry details are temporarily unavailable."},502);
+    const normalizedInquiry = normalizeInquiry(inquiryAnswers);
+    const publicInquiry = Object.fromEntries(inquiryFormFields.map(([, key]) => [key, normalizedInquiry[key] ?? ""]));
     // Keep deletion markers until revision selection, otherwise deleting the
     // current share resurrects an older copy in the client's document tabs.
     // Deleted content is filtered before signing attachments or returning data.
@@ -138,6 +145,7 @@ export const createConversationHandler = ({databaseFactory=getDatabase}={}) => a
         status: inquiry.status || "New",
         expiresAt: conversation.token_expires_at,
       },
+      inquiry: publicInquiry,
       messages: signedMessages.map((message) => ({
         id: message.id,
         sender: message.sender,

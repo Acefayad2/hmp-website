@@ -17,6 +17,7 @@ import { appendLinkedText } from "./calendar-link.js?v=20261012-calendar";
 import { parseCalendarDate } from "./calendar-date.mjs?v=20261012-inquiry-date";
 import { clientHubLanguages, clientHubLanguage, collectTranslatableText, splitTranslationText, translationBatches } from "./client-hub-languages.mjs";
 import { expiryLabel } from "./document-expiry.mjs";
+import { inquiryFormFields } from "./src/inquiry-details.js";
 
 const $ = (selector) => document.querySelector(selector);
 const eventServiceLabel = (value = "") => String(value || "").replace(/\bCelebration Accessories\b/g, "Event Accessories").replace(/\bEvent Kit\b/g, "Celebration Kit");
@@ -30,6 +31,7 @@ let renderedMessageSignature = "";
 let activeHubSection = "messages";
 let activeLanguage = "en";
 let currentMessages = [];
+let currentInquiry = null;
 let translationVersion = 0;
 const sourceText = new WeakMap();
 const sourcePlaceholders = new WeakMap();
@@ -71,6 +73,7 @@ const showError = (message = "This private link is invalid or expired. Please co
   setTranslationStatus();
   $("#conversation-summary").hidden = true;
   $("#message-list").replaceChildren();
+  $("#client-inquiry").hidden = true;
   renderedMessageSignature = "";
   $("#conversation-title").textContent = "Private conversation unavailable";
   $("#conversation-error").hidden = false;
@@ -102,6 +105,7 @@ const showPin = (code) => {
   $("#message-form").hidden = true;
   $("#message-empty").hidden = true;
   $("#message-list").hidden = true;
+  $("#client-inquiry").hidden = true;
   $("#client-hub-tabs").hidden = true;
   $("#message-list").replaceChildren();
   renderedMessageSignature = "";
@@ -127,7 +131,7 @@ const translateHub = async () => {
   const pinScreen = !$("#client-pin-form").hidden;
   const roots = pinScreen ? [$("#conversation-title"), $("#client-pin-form")] : [$(".conversation-header span"), $(".conversation-intro"), $(".conversation-panel-heading"),
     $("#conversation-summary"), $("#client-hub-controls"), $("#client-hub-tabs"), $("#message-empty"), $("#message-form"),
-    $("#message-list"), $("footer")];
+    $("#message-list"), $("#client-inquiry"), $("footer")];
   const nodes = collectTranslatableText(roots).filter((node) => !pinScreen || !node.parentElement?.closest("#client-pin-status"));
   for (const node of nodes) {
     if (!sourceText.has(node)) sourceText.set(node, node.textContent);
@@ -214,7 +218,7 @@ renderLanguageOptions();
 const renderMessages = (messages) => {
   currentMessages = messages;
   const visible = hubMessages(messages, activeHubSection);
-  const signature = `${activeLanguage}:${activeHubSection}:${getMessageSignature(messages)}`;
+  const signature = `${activeLanguage}:${activeHubSection}:${getMessageSignature(messages)}:${JSON.stringify(currentInquiry)}`;
   if (signature === renderedMessageSignature) { void translateHub(); return; }
   renderedMessageSignature = signature;
   const focusedTab = document.activeElement?.classList?.contains("hub-tab")
@@ -222,7 +226,7 @@ const renderMessages = (messages) => {
   renderHubTabs($("#client-hub-tabs"), messages, activeHubSection, (section) => {
     activeHubSection = section;
     renderMessages(messages);
-  });
+  }, {showInquiry:Boolean(currentInquiry),showReceipts:true});
   if (focusedTab >= 0) $("#client-hub-tabs").children[focusedTab]?.focus();
   const list = $("#message-list");
   list.replaceChildren();
@@ -258,8 +262,23 @@ const renderMessages = (messages) => {
     article.append(time);
     list.append(article);
   });
-  list.hidden = visible.length === 0;
-  $("#message-empty").hidden = visible.length > 0;
+  const inquirySelected = activeHubSection === "inquiry";
+  $("#client-inquiry").hidden = !inquirySelected;
+  if (inquirySelected) {
+    const details = $("#client-inquiry-details");
+    details.replaceChildren();
+    for (const [label, key] of inquiryFormFields) {
+      const value = currentInquiry?.[key];
+      if (value === "" || value === null || value === undefined) continue;
+      const row = document.createElement("div"), term = document.createElement("dt"), answer = document.createElement("dd");
+      term.textContent = label;
+      answer.textContent = key.toLowerCase().includes("date") ? formatDate(value) : String(value);
+      row.append(term, answer); details.append(row);
+    }
+  }
+  list.hidden = inquirySelected || visible.length === 0;
+  $("#message-empty").hidden = inquirySelected || visible.length > 0;
+  $("#message-form").hidden = inquirySelected;
   $("#message-empty h3").textContent = activeHubSection === "all" ? "Your private conversation starts here." : `No ${activeHubSection==="contracts"?"agreements":activeHubSection} in this event hub yet.`;
   if (visible.length) list.scrollTop = list.scrollHeight;
   if (activeLanguage !== "en") {
@@ -301,7 +320,8 @@ const loadConversation = async ({ quiet = false } = {}) => {
     $("#summary-expires").textContent = data.conversation.expiresAt ? expiryLabel(data.conversation.expiresAt) : "Contact HMP for access details";
     $("#conversation-summary").hidden = false;
     $("#conversation-error").hidden = true;
-    $("#message-form").hidden = false;
+    currentInquiry = data.inquiry || null;
+    $("#message-form").hidden = activeHubSection === "inquiry";
     $("#client-hub-tabs").hidden = false;
     renderMessages(data.messages || []);
     if (!quiet) $("#message-input").focus();

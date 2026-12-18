@@ -34,7 +34,8 @@ const render = item => inquiryDetailsHTML(item, {escapeHTML:escape,formatDate:va
 test("Admin Client Hub inquiry shows submitted event timing and contact details without management metadata", () => {
   const html = inquiryHubHTML({email:"qa@example.test",phone:"555-0100",celebrationDate:"2026-11-07",startTime:"17:00",endTime:"22:00",service:"Guest Seating",status:"New",id:"private-id"}, {escapeHTML:escape,formatDate:value=>`date:${value}`});
   for (const value of ["qa@example.test", "555-0100", "17:00", "22:00", "date:2026-11-07"]) assert.ok(html.includes(value));
-  for (const value of ["Guest Seating", "private-id", "Status"]) assert.ok(!html.includes(value));
+  assert.ok(html.includes("Guest Seating"));
+  for (const value of ["private-id", "Status"]) assert.ok(!html.includes(value));
   assert.ok(!inquiryHubHTML({email:"<script>alert(1)</script>"}, {escapeHTML:escape,formatDate:value=>value}).includes("<script>"));
 });
 
@@ -59,6 +60,12 @@ test("every public inquiry question is mapped and displayed in Admin, not transp
   assert.equal(normalized.unrecognized,undefined);
   assert.doesNotMatch(rendered,/Hidden transport metadata|Do not expose/);
   assert.deepEqual(input,before);
+  const hub = inquiryHubHTML(normalized,{escapeHTML:escape,formatDate:value=>`date:${value}`});
+  for(const [key,[property]] of Object.entries(mapping)) {
+    if(property !== "name") assert.ok(hub.includes(escape(answers[key])),`Hub omitted ${key}`);
+  }
+  assert.ok(hub.includes("Example Client"));
+  assert.doesNotMatch(hub,/Hidden transport metadata|Do not expose/);
 });
 
 test("saved schedules fall back to raw answers; canonical values win without inventing missing answers", () => {

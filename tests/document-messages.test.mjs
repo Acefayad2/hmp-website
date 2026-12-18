@@ -54,7 +54,7 @@ test("event hub honors saved expiry regardless of event age; expired access fail
 });
 const record={id,inquiry_id:inquiryId,client_name:"Test <Client>",client_email:"client@example.test",invoice_number:"HMP-101",contract_number:"HMP-C-101",event_date:"2099-10-01",event_name:"Test Event",items:[{description:"Service\nDetails",quantity:1,rate:900,amount:900}],total:900,total_amount:900,scope_of_work:"Services\nMore details",status:"Draft",billing_address:"PRIVATE",created_by:"admin-only",email_message_id:"private-id"};
 function database(){
-  const rows={hmp_admin_invoices:[structuredClone(record)],hmp_admin_contracts:[structuredClone(record)],hmp_admin_inquiries:[{submission_id:inquiryId,email:record.client_email,client_name:record.client_name,celebration_date:record.event_date}],hmp_client_conversations:[{id:conversationId,inquiry_id:inquiryId,token_nonce:"nonce",access_token_hash:tokenHash(token),token_expires_at:"2099-01-01",revoked_at:null}],hmp_client_messages:[]};
+  const rows={hmp_admin_invoices:[structuredClone(record)],hmp_admin_contracts:[structuredClone(record)],hmp_admin_inquiries:[{submission_id:inquiryId,email:record.client_email,client_name:record.client_name,celebration_date:record.event_date,internal_notes:"Private staff note",raw_payload:{"second-location":"Second venue",unrecognized:"Never expose"}}],hmp_client_conversations:[{id:conversationId,inquiry_id:inquiryId,token_nonce:"nonce",access_token_hash:tokenHash(token),token_expires_at:"2099-01-01",revoked_at:null}],hmp_client_messages:[]};
   rows.hmp_client_portal_pins=[];
   return {rows,failSave:false,from(table){
     let filters=[],op="read",payload,options;
@@ -112,6 +112,10 @@ for(const [kind,factory] of [["invoice",createSendInvoiceHandler],["contract",cr
     assert.equal(setup.status,200);
     const clientData=await (await client(new Request("https://hmpeds.com/api/hmp-conversation",{headers:{Authorization:`Bearer ${token}`,Cookie:setup.headers.get("set-cookie").split(";")[0]}}))).json();
     assert.deepEqual(clientData.messages[0].document,copy);
+    assert.equal(clientData.inquiry.secondLocation,"Second venue");
+    assert.equal(clientData.inquiry.name,record.client_name);
+    assert.ok(!("internalNotes" in clientData.inquiry));
+    assert.ok(!JSON.stringify(clientData).includes("Never expose"));
     assert.equal((await client(new Request("https://hmpeds.com/api/hmp-conversation",{headers:{Authorization:`Bearer ${"b".repeat(43)}`}}))).status,401);
     const admin=createMessagesHandler({getUserFn:async()=>({email:"admin@example.test"}),databaseFactory:()=>db});
     const adminData=await (await admin(new Request("https://hmpeds.com/api/hmp-messages"))).json();assert.deepEqual(adminData.threads[0].messages[0].document,copy);

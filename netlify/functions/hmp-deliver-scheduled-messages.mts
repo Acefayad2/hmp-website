@@ -3,6 +3,7 @@ import {createClient} from '@supabase/supabase-js';
 import {deliverStaffText} from './hmp-sms.mts';
 import {sendReplyNotification} from './hmp-messages.mts';
 import {toE164} from './_quo.mts';
+import {parseAttachments, verifyAttachmentsExist} from './_conversation-attachments.mts';
 
 export async function deliverScheduledMessages(db:any,fetchFn=fetch){
   const {data:rows,error}=await db.rpc('hmp_claim_scheduled_client_messages');
@@ -23,7 +24,9 @@ export async function deliverScheduledMessages(db:any,fetchFn=fetch){
       if(row.channel==='text'){
         await deliverStaffText({client:db,actor:row.created_by,senderName:'HMP Event Concierge',body:{conversationId:hub.id,content:row.body,requestId:row.id},fetchFn});
       }else{
-        const {error:insertError}=await db.from('hmp_client_messages').insert({id:row.id,conversation_id:hub.id,sender:'admin',sender_name:'HMP Event Concierge',body:row.body,text_formatting:row.text_formatting||[],email_notification_error:'Email notification not yet confirmed.'});
+        const attachments=parseAttachments(row.attachments,hub.id,row.id);
+        await verifyAttachmentsExist(db,attachments,hub.id,row.id);
+        const {error:insertError}=await db.from('hmp_client_messages').insert({id:row.id,conversation_id:hub.id,sender:'admin',sender_name:'HMP Event Concierge',body:row.body,text_formatting:row.text_formatting||[],attachments,email_notification_error:'Email notification not yet confirmed.'});
         if(insertError&&insertError.code!=='23505')throw new Error('Client Hub message could not be saved.');
         const now=new Date().toISOString();
         await db.from('hmp_client_conversations').update({last_message_at:now,last_sender:'admin',updated_at:now}).eq('id',hub.id);
