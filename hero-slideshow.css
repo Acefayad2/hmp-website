@@ -29,17 +29,6 @@
   to { transform: scale(1.045); }
 }
 .hero[data-hero-slideshow] .hero-shade { pointer-events: none; }
-.slideshow-motion-toggle {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.slideshow-motion-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 @media (min-width: 801px) {
   .hero[data-hero-slideshow] .hero-shade {
     background: linear-gradient(90deg, rgba(36, 21, 25, .82) 0%, rgba(36, 21, 25, .64) 50%, rgba(36, 21, 25, .08) 82%),
