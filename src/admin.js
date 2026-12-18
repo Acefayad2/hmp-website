@@ -1,5 +1,5 @@
 import {renderMessageText} from "../message-formatting.mjs";
-import { loadAgreementForms, openAgreementDraft } from "./agreement-admin.js";
+import { loadAgreementForms, loadDocumentTemplates, openAgreementDraft } from "./agreement-admin.js";
 import {mountRichFields,collectRichFields,setRichField,richFieldFormatting} from "./rich-text-fields.js";
 import { mountAdminVerification } from "./admin-verification.js";
 import { chooseDocumentSharing, copySharedLink } from "./document-sharing.js";
@@ -204,19 +204,25 @@ const workspaceViews = {
     title: "Client hubs",
   },
   drafts: {
-    title: "Drafts",
+    title: "Documents",
   },
   proposals: {
-    title: "Proposals",
+    title: "Documents",
   },
   invoices: {
-    title: "Invoices & Agreements",
+    title: "Documents",
   },
   contracts: {
-    title: "Invoices & Agreements",
+    title: "Documents",
   },
   forms: {
-    title: "Forms",
+    title: "Documents",
+  },
+  receipts: {
+    title: "Documents",
+  },
+  templates: {
+    title: "Documents",
   },
   reviews: {
     title: "Reviews",
@@ -279,6 +285,7 @@ const setWorkspaceView = (requestedView, updateUrl = false) => {
     activeHubSection = "activity";
   }
   if (requestedView === "events") requestedView = "forms";
+  if (requestedView === "documents") requestedView = "proposals";
   const view = workspaceViews[requestedView] ? requestedView : "inquiries";
   if (view !== activeWorkspaceView && $("#proposal-editor-dialog").open && !closeProposalEditor()) return false;
   const config = workspaceViews[view];
@@ -289,7 +296,9 @@ const setWorkspaceView = (requestedView, updateUrl = false) => {
   const isInvoices = view === "invoices";
   const isContracts = view === "contracts";
   const isForms = view === "forms";
-  const isDocuments = isInvoices || isContracts;
+  const isReceipts = view === "receipts";
+  const isTemplates = view === "templates";
+  const isDocuments = isDrafts || isProposals || isInvoices || isContracts || isForms || isReceipts || isTemplates;
   const isReviews = view === "reviews";
   const isInventory = view === "inventory";
   const isBlog = view === "blog";
@@ -310,16 +319,19 @@ const setWorkspaceView = (requestedView, updateUrl = false) => {
   $("#invoice-workspace").hidden = !isInvoices;
   $("#contract-workspace").hidden = !isContracts;
   $("#forms-workspace").hidden = !isForms;
+  $("#receipts-workspace").hidden = !isReceipts;
+  $("#templates-workspace").hidden = !isTemplates;
   $("#reviews-workspace").hidden = !isReviews;
   $("#inventory-workspace").hidden = !isInventory;
   $("#blog-workspace").hidden = !isBlog;
-  $("#workspace-empty").hidden = isInquiries || isMessages || isDrafts || isProposals || isInvoices || isContracts || isForms || isReviews || isInventory || isBlog;
-  if (!isInquiries && !isMessages && !isDrafts && !isProposals && !isInvoices && !isContracts && !isForms && !isReviews && !isInventory && !isBlog) {
+  $("#workspace-empty").hidden = isInquiries || isMessages || isDocuments || isReviews || isInventory || isBlog;
+  if (!isInquiries && !isMessages && !isDocuments && !isReviews && !isInventory && !isBlog) {
     $("#workspace-empty-label").textContent = config.label;
     $("#workspace-empty-title").textContent = config.emptyTitle;
     $("#workspace-empty-copy").textContent = config.emptyCopy;
   }
   if (isContracts) loadAgreementForms();
+  if (isTemplates) void loadDocumentTemplates();
   if (isForms) loadInformationForms();
   if (isMessages) loadMessageSignature().catch((error) => setMessage($("#message-signature-status"), error.message));
   if (isMessages && activeHubSection === "activity") {
@@ -2679,6 +2691,7 @@ const loadActiveWorkspace = async () => {
   if (activeWorkspaceView === "invoices") return loadInvoices();
   if (activeWorkspaceView === "contracts") return Promise.all([loadContracts(), loadAgreementForms()]);
   if (activeWorkspaceView === "forms") return loadInformationForms();
+  if (activeWorkspaceView === "templates") return loadDocumentTemplates();
   if (activeWorkspaceView === "messages") {
     await loadMessages();
     if (activeHubSection === "activity") await loadClientActivity();
