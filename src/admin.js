@@ -108,8 +108,11 @@ const adminNotifications = mountAdminNotifications({
   button: $("#notifications-button"), dialog: $("#notifications-dialog"),
   openDocument: async row => {
     if (row.kind === "client_message" || row.kind === "client_signin") {
-      document.querySelector('[data-workspace-view="messages"]')?.click();
-      return true;
+      if (!row.conversationId) return false;
+      await loadMessages();
+      if (!setWorkspaceView("messages", true)) return false;
+      openMessageThread(row.conversationId);
+      return activeThreadId === row.conversationId;
     }
     if (row.kind === "seating_guest_list_uploaded" || row.kind === "seating_client_activity") {
       window.open("https://seating.hmpeds.com/", "_blank", "noopener,noreferrer");
@@ -167,6 +170,8 @@ let activityFormsRequest = 0;
 let activityFormsById = new Map();
 let activitySeatingByThreadId = new Map();
 let activitySeatingRequest = 0;
+let activityHubByThreadId = new Map();
+let activityHubRequest = 0;
 let availableHubForms = [];
 let activeConversationUrl = "";
 let messageSignature = "";
@@ -1283,8 +1288,10 @@ const openMessageThread = (threadId) => {
     if (!["activity", "notes"].includes(activeHubSection)) activeHubSection = "messages";
     ++activityFormsRequest;
     ++activitySeatingRequest;
+    ++activityHubRequest;
     setMessage($("#activity-status"), "");
     setMessage($("#activity-seating-status"), "");
+    setMessage($("#activity-hub-status"), "");
     $("#hub-seating-url").value = "";
     setMessage($("#hub-seating-status"), "");
     clearStagedAttachments(attachmentInput);
@@ -1369,7 +1376,7 @@ const renderClientActivity = () => {
     ? `${eventServiceLabel(thread.service)} · ${formatDate(thread.celebrationDate)}` : "";
   const timeline = $("#activity-timeline");
   timeline.replaceChildren();
-  const items = clientActivityItems(thread, activityFormsById, activitySeatingByThreadId.get(thread?.id) || []);
+  const items = clientActivityItems(thread, activityFormsById, activitySeatingByThreadId.get(thread?.id) || [], activityHubByThreadId.get(thread?.id) || []);
   for (const item of items) {
     const row = document.createElement("li");
     const date = document.createElement("time");
@@ -1425,6 +1432,26 @@ const loadSeatingActivityForThread = async (thread) => {
   }
 };
 
+const loadHubActivityForThread = async (thread) => {
+  const requestId = ++activityHubRequest;
+  if (!thread) return;
+  setMessage($("#activity-hub-status"), "Loading Client Hub sign-ins…");
+  try {
+    const response = await fetch(`/api/hmp-client-activity?conversationId=${encodeURIComponent(thread.id)}`, { credentials: "same-origin", cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Client Hub activity is unavailable.");
+    if (requestId !== activityHubRequest || activeThreadId !== thread.id) return;
+    activityHubByThreadId.set(thread.id, data.activity || []);
+    setMessage($("#activity-hub-status"), "");
+    renderClientActivity();
+  } catch (error) {
+    if (requestId !== activityHubRequest || activeThreadId !== thread.id) return;
+    activityHubByThreadId.delete(thread.id);
+    setMessage($("#activity-hub-status"), error.message || "Client Hub activity is unavailable.");
+    renderClientActivity();
+  }
+};
+
 const loadMessages = async () => {
   const response = await fetch("/api/hmp-messages", { credentials: "same-origin", cache: "no-store" });
   const data = await response.json().catch(() => ({}));
@@ -1462,6 +1489,7 @@ const loadClientActivity = async () => {
   setMessage($("#activity-status"), "Loading client activity…");
   renderClientActivity();
   const seatingLoad = loadSeatingActivityForThread(thread);
+  const hubLoad = loadHubActivityForThread(thread);
   try {
     const response = await fetch("/api/hmp-agreement-forms", { credentials: "same-origin", cache: "no-store" });
     const data = await response.json().catch(() => ({}));
@@ -1475,7 +1503,7 @@ const loadClientActivity = async () => {
     setMessage($("#activity-status"), "Shared documents are shown, but completed-form statuses could not be refreshed.");
   }
   renderClientActivity();
-  await seatingLoad;
+  await Promise.all([seatingLoad, hubLoad]);
 };
 
 $("#refresh-hub-activity").addEventListener("click", () => {
