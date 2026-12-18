@@ -12,7 +12,8 @@ export async function deliverCompletionAlerts(db: any, fetchFn=fetch) {
   for(const row of rows || []) {
     let emailError="", sent=false;
     try {
-      const action=row.kind==="agreement_signed"?"signed an agreement":row.kind==="review_submitted"?"submitted a review":"completed a form";
+      const seatingAction={sign_in:"signed in to Guest Seating",pin_setup:"created a Guest Seating PIN",guest_list_removed:"removed a guest list",guest_added:"added a guest",guest_updated:"updated a guest",guest_deleted:"deleted a guest"}[row.seating_action as string] || "used Guest Seating";
+      const action=row.kind==="agreement_signed"?"signed an agreement":row.kind==="review_submitted"?"submitted a review":row.kind==="seating_guest_list_uploaded"?"uploaded a guest list":row.kind==="seating_client_activity"?seatingAction:row.kind==="client_message"?"sent a Client Hub message":row.kind==="client_signin"?"signed in to Client Hub":"completed a form";
       const response=await fetchFn("https://api.resend.com/emails",{
         method:"POST",signal:AbortSignal.timeout(4000),
         headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json","Idempotency-Key":`hmp-completion/${row.id}`},

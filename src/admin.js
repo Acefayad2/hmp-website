@@ -107,6 +107,14 @@ const dialog = $("#inquiry-dialog");
 const adminNotifications = mountAdminNotifications({
   button: $("#notifications-button"), dialog: $("#notifications-dialog"),
   openDocument: async row => {
+    if (row.kind === "client_message" || row.kind === "client_signin") {
+      document.querySelector('[data-workspace-view="messages"]')?.click();
+      return true;
+    }
+    if (row.kind === "seating_guest_list_uploaded" || row.kind === "seating_client_activity") {
+      window.open("https://seating.hmpeds.com/", "_blank", "noopener,noreferrer");
+      return true;
+    }
     if (row.kind === "review_submitted") {
       await loadReviews();
       const review = reviews.find(item => item.id === row.reviewId);
