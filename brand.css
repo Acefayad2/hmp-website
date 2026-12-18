@@ -947,6 +947,32 @@ footer,
   background: var(--paper);
 }
 
+@media (min-width: 801px) {
+  .services.section {
+    padding-block: clamp(60px, 4.6vw, 72px);
+  }
+
+  .services .section-head {
+    margin-bottom: clamp(30px, 2.5vw, 38px);
+  }
+
+  .service-carousel-track {
+    min-height: 0;
+  }
+
+  .service-feature {
+    padding-bottom: clamp(42px, 3.8vw, 60px);
+  }
+
+  .service-feature-media {
+    width: min(100%, 460px);
+  }
+
+  .service-carousel-controls {
+    padding-top: 16px;
+  }
+}
+
 @media (max-width: 800px) {
   .service-carousel-track {
     min-height: 0;
