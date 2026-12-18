@@ -15,7 +15,7 @@ import { renderDocumentCard } from "./document-message-ui.js?v=20261109-language
 import { hubMessages, renderHubTabs } from "./client-hub.js?v=20261022-sharing";
 import { appendLinkedText } from "./calendar-link.js?v=20261012-calendar";
 import { parseCalendarDate } from "./calendar-date.mjs?v=20261012-inquiry-date";
-import { clientHubLanguages, clientHubLanguage, collectTranslatableText, splitTranslationText, translationBatches } from "./client-hub-languages.mjs";
+import { clientHubLanguages, clientHubLanguage, collectTranslatableText, splitTranslationText, translationBatches } from "./client-hub-languages.mjs?v=20261218-rtl-translation";
 import { expiryLabel } from "./document-expiry.mjs";
 import { inquiryFormFields } from "./src/inquiry-details.js";
 
@@ -126,6 +126,55 @@ const setTranslationStatus = (message = "") => {
   status.hidden = !message;
 };
 
+const requestTranslation = async (texts, publicUi) => {
+  const response = await fetch("/api/hmp-client-translation", {
+    method: "POST", credentials: "same-origin",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ language: activeLanguage, texts, ...(publicUi ? { publicUi: true } : {}) }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (pinRequired(data)) { showPin(data.code); return null; }
+  if (!response.ok) {
+    const error = new Error(data.error || "Translation is unavailable. Please try again.");
+    error.status = response.status;
+    throw error;
+  }
+  if (!Array.isArray(data.translations) || data.translations.length !== texts.length)
+    throw new Error("Translation is unavailable. Please try again.");
+  return data.translations;
+};
+
+const untranslatedSentence = (original, translated) => original === translated && original.length > 10 &&
+  (original.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 2;
+
+const translateBatch = async (texts, publicUi, version, depth = 0) => {
+  if (!texts.length || version !== translationVersion) return true;
+  try {
+    const translations = await requestTranslation(texts, publicUi);
+    if (!translations || version !== translationVersion) return false;
+    const unchanged = [];
+    texts.forEach((value, index) => {
+      if (untranslatedSentence(value, translations[index])) unchanged.push(value);
+      else translationCache.set(`${activeLanguage}\0${value}`, translations[index]);
+    });
+    while (translationCache.size > 800) translationCache.delete(translationCache.keys().next().value);
+    if (!unchanged.length) return true;
+    if (depth || unchanged.length > 6) return false;
+    let complete = true;
+    for (const value of unchanged) {
+      if (!await translateBatch([value], publicUi, version, depth + 1)) complete = false;
+    }
+    return complete;
+  } catch (error) {
+    // A single difficult phrase should not leave the entire Client Hub untranslated.
+    if (error.status !== 502 || texts.length < 2 || depth >= 3 || version !== translationVersion) return false;
+    const middle = Math.ceil(texts.length / 2);
+    const first = await translateBatch(texts.slice(0, middle), publicUi, version, depth + 1);
+    const second = await translateBatch(texts.slice(middle), publicUi, version, depth + 1);
+    return first && second;
+  }
+};
+
 const translateHub = async () => {
   const version = ++translationVersion;
   const pinScreen = !$("#client-pin-form").hidden;
@@ -150,28 +199,18 @@ const translateHub = async () => {
     const segments = nodes.flatMap((node) => splitTranslationText(sourceText.get(node)).map((text) => ({ node, textContent: text })));
     for (const input of placeholders) segments.push({ node: input, textContent: sourcePlaceholders.get(input) });
     if (!pinScreen) segments.push({ node: null, textContent: referenceStatus });
+    let complete = true;
     for (const batch of translationBatches(segments)) {
-      const originals = batch.map((segment) => segment.textContent);
-      const pending = originals.filter((value) => !translationCache.has(`${activeLanguage}\0${value}`));
-      if (pending.length) {
-        const response = await fetch("/api/hmp-client-translation", {
-          method: "POST", credentials: "same-origin",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ language: activeLanguage, texts: pending, ...(pinScreen ? { publicUi: true } : {}) }),
-        });
-        const data = await response.json().catch(() => ({}));
-        if (pinRequired(data)) { showPin(data.code); return; }
-        if (!response.ok) throw new Error(data.error || "Translation is unavailable. Please try again.");
-        pending.forEach((value, index) => translationCache.set(`${activeLanguage}\0${value}`, data.translations[index]));
-        while (translationCache.size > 800) translationCache.delete(translationCache.keys().next().value);
-      }
+      const pending = [...new Set(batch.map((segment) => segment.textContent))]
+        .filter((value) => !translationCache.has(`${activeLanguage}\0${value}`));
+      if (pending.length && !await translateBatch(pending, pinScreen, version)) complete = false;
       if (version !== translationVersion) return;
     }
     if (version === translationVersion) {
       const translated = new Map();
       for (const { node, textContent } of segments) translated.set(node, (translated.get(node) || "") + (translationCache.get(`${activeLanguage}\0${textContent}`) || textContent));
       for (const [node, value] of translated) {
-        if (node === null) setTranslationStatus(value);
+        if (node === null) setTranslationStatus(complete ? value : "Some text could not be translated. Please try this language again.");
         else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) node.placeholder = value;
         else node.textContent = value;
       }
