@@ -18,10 +18,10 @@ export function clientAccessNotice(thread, now = Date.now()) {
 export const hubSections = [
   ["all", "Overview"],
   ["messages", "Messages"],
+  ["inquiry", "Inquiry Form"],
   ["proposals", "Proposals"],
-  ["invoices", "Invoices"],
-  ["receipts", "Receipts"],
   ["contracts", "Agreements"],
+  ["invoices", "Invoices"],
   ["forms", "Forms"],
   ["seating", "Guest Seating"],
 ];
@@ -41,9 +41,9 @@ export const hubSectionFor = (message) => {
 export const hubMessages = (messages = [], section = "all") =>
   section === "all" ? latestPublishedDocuments(messages) : latestPublishedDocuments(messages).filter((message) => hubSectionFor(message) === section);
 
-export const renderHubTabs = (container, messages, selected, onSelect, { showEmptySeating = false, showActivity = false, showNotes = false, showInquiry = false } = {}) => {
+export const renderHubTabs = (container, messages, selected, onSelect, { showEmptySeating = false, showActivity = false, showNotes = false, showInquiry = false, showReceipts = false } = {}) => {
   container.replaceChildren();
-  const sections = [...hubSections, ...(showInquiry ? [["inquiry", "Inquiry"]] : []), ...(showActivity ? [["activity", "Activity"]] : []), ...(showNotes ? [["notes", "Notes"]] : [])];
+  const sections = [...hubSections.filter(([section]) => section !== "inquiry" || showInquiry), ...(showReceipts ? [["receipts", "Receipts"]] : []), ...(showActivity ? [["activity", "Activity"]] : []), ...(showNotes ? [["notes", "Notes"]] : [])];
   for (const [section, label] of sections) {
     const count = hubMessages(messages, section).length;
     if (section === "seating" && !count && !showEmptySeating) continue;

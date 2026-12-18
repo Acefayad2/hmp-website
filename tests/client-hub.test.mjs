@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import { hubMessages, hubSectionFor, clientAccessNotice } from "../client-hub.js";
+import { hubMessages, hubSectionFor, clientAccessNotice, hubSections } from "../client-hub.js";
 import { createMessagesHandler } from "../netlify/functions/hmp-messages.mts";
 import { conversationToken } from "../netlify/functions/_conversation-security.mts";
 import { portalPinId } from "../netlify/functions/_client-pin.mts";
@@ -13,6 +13,11 @@ const seatingEventId = "44444444-4444-4444-8444-444444444444";
 const seatingToken = "a".repeat(48);
 const settings = { HMP_ADMIN_EMAILS:"admin@example.test", SUPABASE_SERVICE_ROLE_KEY:"test-secret" };
 globalThis.Netlify = { env:{get:key => settings[key]} };
+
+test("client hub puts the inquiry form beside messages without losing financial records",()=>{
+  assert.deepEqual(hubSections.map(([section])=>section),["all","messages","inquiry","proposals","contracts","invoices","forms","seating"]);
+  assert.match(readFileSync(new URL("../conversation.js",import.meta.url),"utf8"),/showReceipts:true/);
+});
 
 function database() {
   const rows = {

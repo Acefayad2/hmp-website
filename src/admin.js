@@ -641,7 +641,7 @@ const renderAdminMessages = (thread) => {
     activeHubSection = section;
     renderAdminMessages(thread);
     if (section === "activity") void loadClientActivity();
-  }, { showEmptySeating: true, showActivity: true, showNotes: true, showInquiry: Boolean(inquiry) });
+  }, { showEmptySeating: true, showActivity: true, showNotes: true, showInquiry: Boolean(inquiry), showReceipts: true });
   $("#hub-inquiry").hidden = activeHubSection !== "inquiry";
   if (activeHubSection === "inquiry") {
     $("#hub-inquiry-details").innerHTML = inquiry ? inquiryHubHTML(inquiry, {formatDate, escapeHTML}) : "";
@@ -1770,6 +1770,11 @@ const loadScheduledReplies = async (conversationId) => {
       const recipient = document.createElement("span"); recipient.textContent = entry.recipient;
       const body = document.createElement("span"); body.textContent = entry.body;
       item.append(heading, recipient, body);
+      if (entry.attachments?.length) {
+        const files = document.createElement("small");
+        files.textContent = `${entry.attachments.length} scheduled file${entry.attachments.length === 1 ? "" : "s"}: ${entry.attachments.map(file => file.name).join(", ")}`;
+        item.append(files);
+      }
       if (entry.detail) { const detail = document.createElement("small"); detail.textContent = entry.detail; item.append(detail); }
       if (entry.status === "pending") {
         const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "Cancel scheduled send";
@@ -1798,24 +1803,43 @@ const scheduleAdminReply = async (channel) => {
   const dateValue = $("#scheduled-reply-time").value;
   const status = $("#scheduled-reply-status");
   if (!thread || !message) return setMessage(status, "Choose a client and enter a message first.");
-  if (pendingFiles($("#admin-message-attachments")).length) return setMessage(status, "Send attachments with Send reply now. Remove them before scheduling this draft.");
+  const attachmentInput = $("#admin-message-attachments");
+  let files;
+  try { files = selectedFiles(attachmentInput); }
+  catch (error) { return setMessage(status, error.message); }
+  if (channel === "text" && files.length) return setMessage(status, "Schedule an email to include files. Text messages cannot carry attachments.");
   if (channel === "text" && !thread.clientPhone) return setMessage(status, "This client has no mobile number on the inquiry.");
   const scheduled = new Date(dateValue);
   if (!dateValue || !Number.isFinite(scheduled.getTime()) || scheduled.getTime() < Date.now() + 60_000) return setMessage(status, "Choose a future date and time at least one minute from now.");
   const destination = channel === "text" ? thread.clientPhone : thread.clientEmail;
-  if (!window.confirm(`Schedule this ${channel} to ${destination} for ${formatDate(scheduled.toISOString(), true)}?`)) return;
+  if (!window.confirm(`Schedule this ${channel} to ${destination} for ${formatDate(scheduled.toISOString(), true)}${files.length ? ` with ${files.length} file${files.length === 1 ? "" : "s"}` : ""}?`)) return;
   const button = $(channel === "text" ? "#schedule-admin-text" : "#schedule-admin-email");
-  button.disabled = true; setMessage(status, "Saving scheduled send…");
+  button.disabled = true; setMessage(status, files.length ? "Uploading files for scheduled send…" : "Saving scheduled send…");
+  const requestId = crypto.randomUUID();
+  input.readOnly = true;
+  setAttachmentBusy(attachmentInput, $("#admin-message-attachment-previews"), true);
   try {
-    const response = await fetch("/api/hmp-scheduled-messages", {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"schedule",conversationId:thread.id,channel,message,formatting:channel === "email" ? richFieldFormatting(input) : [],scheduledAt:scheduled.toISOString(),requestId:crypto.randomUUID()})});
+    const attachments = await uploadAttachments({
+      files, messageId: requestId,
+      prepare: async (payload) => {
+        const response = await fetch("/api/hmp-messages", {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,conversationId:thread.id})});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Attachment could not be uploaded.");
+        return data;
+      },
+    });
+    const response = await fetch("/api/hmp-scheduled-messages", {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"schedule",conversationId:thread.id,channel,message,formatting:channel === "email" ? richFieldFormatting(input) : [],attachments,scheduledAt:scheduled.toISOString(),requestId})});
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Scheduled send could not be saved.");
     input.value = "";
+    clearStagedAttachments(attachmentInput);
+    updateAttachmentSummary(attachmentInput, $("#admin-message-attachment-summary"));
+    renderAttachmentPreviews(attachmentInput, $("#admin-message-attachment-previews"), $("#admin-message-attachment-summary"));
     $("#scheduled-reply-time").value = "";
     await loadScheduledReplies(thread.id);
     setMessage(status, `${channel === "text" ? "Text" : "Email"} scheduled for ${formatDate(scheduled.toISOString(), true)}.`, true);
   } catch (error) { setMessage(status, error.message); }
-  finally { button.disabled = false; }
+  finally { button.disabled = false; input.readOnly = false; setAttachmentBusy(attachmentInput, $("#admin-message-attachment-previews"), false); }
 };
 
 $("#scheduled-reply-zone").textContent = `Times use ${Intl.DateTimeFormat().resolvedOptions().timeZone || "your device time zone"}.`;

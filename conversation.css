@@ -26,6 +26,13 @@ body { min-height:100dvh; margin:0; color:var(--ink); background:radial-gradient
 .hub-tab { flex:none; padding:9px 13px; border:1px solid var(--line); border-radius:999px; color:var(--ink); background:#fff; font:700 12px/1.2 Georgia,serif; cursor:pointer; }
 .hub-tab[aria-pressed="true"] { border-color:var(--plum); color:#fff; background:var(--plum); }
 .hub-tab:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+.client-inquiry { padding:26px 30px; }
+.client-inquiry h3 { margin:0 0 8px; font:500 26px/1.2 Georgia,serif; }
+.client-inquiry dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; margin:20px 0 0; }
+.client-inquiry dl div { min-width:0; padding:14px 0; border-top:1px solid var(--line); }
+.client-inquiry dt { color:var(--gold); font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+.client-inquiry dd { margin:7px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:680px){.client-inquiry dl{grid-template-columns:1fr}}
 .message-list { display:flex; flex-direction:column; gap:13px; max-height:470px; min-height:330px; overflow-y:auto; padding:26px 30px; }
 .message { max-width:82%; padding:14px 16px; border-radius:18px 18px 18px 4px; background:#f1e6e1; }
 .message.client { align-self:flex-end; border-radius:18px 18px 4px 18px; color:#fff; background:var(--plum); }

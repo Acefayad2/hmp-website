@@ -36,6 +36,15 @@ export const inquiryDetailFields = [
   ["Submission ID", "id"],
 ];
 
+// Only questions answered by the client belong in either inquiry view.
+export const inquiryFormFields = [
+  ["Name", "name"],
+  ...inquiryDetailFields.filter(([, key]) => !new Set([
+    "receivedAt", "status", "priority", "followUpDate", "owner", "source", "id",
+  ]).has(key)),
+  ["Additional information", "additionalInformation"],
+];
+
 export function inquiryDetailsHTML(item, {formatDate, escapeHTML}) {
   return inquiryDetailFields
     .filter(([, key]) => item[key] !== "" && item[key] !== null && item[key] !== undefined)
@@ -47,13 +56,7 @@ export function inquiryDetailsHTML(item, {formatDate, escapeHTML}) {
 }
 
 export function inquiryHubHTML(item, helpers) {
-  const keys = new Set([
-    "receivedAt", "email", "phone", "celebrationType", "celebrationDate", "startTime", "endTime",
-    "location", "guestCount", "serviceStartTime", "serviceEndTime", "secondDate", "secondLocation",
-    "secondStartTime", "secondEndTime", "multipleServicesDetail", "otherServiceDetail",
-  ]);
-  const summary = inquiryDetailFields.filter(([, key]) => keys.has(key));
-  return summary.filter(([, key]) => item[key] !== "" && item[key] !== null && item[key] !== undefined)
+  return inquiryFormFields.filter(([, key]) => item[key] !== "" && item[key] !== null && item[key] !== undefined)
     .map(([label, key, includeTime]) => {
       const value = key.toLowerCase().includes("date") || key === "receivedAt"
         ? helpers.formatDate(item[key], includeTime) : item[key];

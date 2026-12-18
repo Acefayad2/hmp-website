@@ -31,6 +31,31 @@ test('schedule saves a future email with the server-selected recipient and keeps
   assert.equal(saved[0].recipient,'client@example.test');assert.equal(saved[0].channel,'email');
 });
 
+test('scheduled email verifies private uploaded files and stores them for the due message',async()=>{
+  const id='33333333-3333-4333-8333-333333333333';
+  const fileId='44444444-4444-4444-8444-444444444444';
+  const path=`${hubId}/${id}/${fileId}-proposal.png`;
+  const attachment={id:fileId,name:'proposal.png',path,type:'image/png',size:384000};
+  const hub={id:hubId,inquiry_id:inquiryId,token_expires_at:new Date(Date.now()+30*86400_000).toISOString()};
+  const saved=[],completed=[];
+  const db={
+    storage:{from(){return {list:async()=>({data:[{name:`${fileId}-proposal.png`}],error:null})}}},
+    from(table){const q={select(){return this},eq(){return this},in(){return this},
+      maybeSingle:async()=>({data:table==='hmp_client_conversations'?hub:{email:'client@example.test',status:'active'},error:null}),
+      insert:async row=>{saved.push(row);return {error:null}},
+      update:row=>{completed.push(row);return q},
+      then(resolve){return Promise.resolve({data:[{id:fileId,path}],error:null}).then(resolve)},
+    };return q;},
+  };
+  const handler=createScheduledMessagesHandler({getUserFn:async()=>({email:'admin@example.test'}),databaseFactory:()=>db});
+  const payload={action:'schedule',conversationId:hubId,channel:'email',message:'Please review',scheduledAt:new Date(Date.now()+3600_000).toISOString(),requestId:id,attachments:[attachment]};
+  const response=await handler(request(payload));
+  assert.equal(response.status,200);
+  assert.deepEqual(saved[0].attachments,[attachment]);
+  assert.ok(completed[0].attached_at);
+  assert.equal((await handler(request({...payload,channel:'text'}))).status,400);
+});
+
 test('dispatcher refuses an expired Client Hub before sending an external message',async()=>{
   const row={id:'33333333-3333-4333-8333-333333333333',conversation_id:hubId,channel:'email',recipient:'client@example.test',body:'Hello'};
   const changes=[];
