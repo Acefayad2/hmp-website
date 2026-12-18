@@ -14,31 +14,26 @@ function element() {
   }
 }
 function fixture(reduced = false) {
-  const hero = element(), playback = element()
+  const hero = element()
   const images = Array.from({ length: 3 }, (_, i) => ({ alt: `Scene ${i}`, decode: async () => {} }))
   const frames = images.map(img => ({ ...element(), querySelector: () => img }))
   hero.querySelectorAll = () => frames
   hero.contains = target => target === hero
   let timer, observer
   const motion = { matches: reduced, addEventListener: (_, cb) => { motion.change = cb } }
-  const doc = { hidden: false, events: {}, querySelector: selector => selector === '[data-hero-slideshow]' ? hero : playback, addEventListener: (name, cb) => { doc.events[name] = cb } }
+  const doc = { hidden: false, events: {}, querySelector: selector => selector === '[data-hero-slideshow]' ? hero : null, addEventListener: (name, cb) => { doc.events[name] = cb } }
   const win = { matchMedia: () => motion, setTimeout: cb => { timer = cb; return 1 }, clearTimeout: () => { timer = undefined }, IntersectionObserver: true }
   runInNewContext(source, { document: doc, window: win, IntersectionObserver: class { constructor(cb) { observer = cb } observe() {} } })
-  return { hero, playback, images, frames, motion, doc, tick: () => timer?.(), hasTimer: () => Boolean(timer), visibility: visible => observer([{ isIntersecting: visible }]) }
+  return { hero, images, frames, motion, doc, tick: () => timer?.(), hasTimer: () => Boolean(timer), visibility: visible => observer([{ isIntersecting: visible }]) }
 }
 
-test("hero cycles all scenes and footer playback pauses and resumes", async () => {
+test("hero cycles all scenes without a footer playback control", async () => {
   const f = fixture()
-  assert.equal(f.playback.hidden, false)
   await f.tick()
   assert.equal(f.frames[1].attrs['aria-hidden'], 'false')
   await f.tick()
   assert.equal(f.frames[2].attrs['aria-hidden'], 'false')
   assert.equal(f.frames[1].attrs['aria-hidden'], 'true')
-  f.playback.events.click()
-  assert.equal(f.hasTimer(), false)
-  assert.equal(f.playback.textContent, 'Play homepage slideshow')
-  f.playback.events.click()
   await f.tick()
   assert.equal(f.frames[0].attrs['aria-hidden'], 'false')
 })
@@ -70,7 +65,7 @@ test("mouse hovering over the hero does not stop automatic playback", async () =
   assert.equal(f.frames[1].attrs['aria-hidden'], 'false')
 })
 
-test("focus temporarily suspends playback without undoing an explicit pause", () => {
+test("focus temporarily suspends playback and resumes afterward", () => {
   const f = fixture()
   f.hero.events.focusin()
   assert.equal(f.hasTimer(), false)
@@ -78,10 +73,6 @@ test("focus temporarily suspends playback without undoing an explicit pause", ()
   assert.equal(f.hasTimer(), false)
   f.hero.events.focusout({ relatedTarget: null })
   assert.equal(f.hasTimer(), true)
-  f.playback.events.click()
-  f.hero.events.focusin()
-  f.hero.events.focusout({ relatedTarget: null })
-  assert.equal(f.hasTimer(), false)
 })
 
 test("failed images never replace the current scene", async () => {
@@ -101,14 +92,13 @@ test("hero has three local images, an initial no-JS scene, and reduced-motion CS
   assert.match(hero, /hero-frame is-active/)
   assert.match(hero, /Class of 2027/)
   assert.doesNotMatch(hero, /data-hero-controls|data-hero-select|data-hero-playback/)
-  assert.match(html.slice(html.indexOf('<footer>')), /data-hero-playback hidden/)
+  assert.doesNotMatch(html, /data-hero-playback|Pause homepage slideshow|Play homepage slideshow/)
   const css = readFileSync(new URL('../hero-slideshow.css', import.meta.url), 'utf8')
   assert.match(css, /prefers-reduced-motion: reduce/)
-  assert.match(css, /focus-visible/)
 })
 
-test("a slow image cannot finish an automatic transition after pause or leaving the hero", async () => {
-  for (const stop of [f => f.playback.events.click(), f => f.hero.events.focusin(), f => f.visibility(false), f => { f.doc.hidden = true; f.doc.events.visibilitychange() }]) {
+test("a slow image cannot finish an automatic transition after focus or leaving the hero", async () => {
+  for (const stop of [f => f.hero.events.focusin(), f => f.visibility(false), f => { f.doc.hidden = true; f.doc.events.visibilitychange() }]) {
     const f = fixture()
     let finish
     f.images[1].decode = () => new Promise(resolve => { finish = resolve })

@@ -2,7 +2,6 @@
   const hero = document.querySelector('[data-hero-slideshow]');
   if (!hero) return;
   const frames = [...hero.querySelectorAll('[data-hero-frame]')];
-  const playback = document.querySelector('[data-hero-playback]');
   if (frames.length < 2) return;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let current = 0;
@@ -16,7 +15,6 @@
     window.clearTimeout(timer);
     const playing = !paused && !focused && visible && !document.hidden;
     hero.classList.toggle('is-slideshow-playing', playing);
-    if (playback) playback.textContent = paused ? 'Play homepage slideshow' : 'Pause homepage slideshow';
     if (playing) timer = window.setTimeout(() => show((current + 1) % frames.length), 7500);
   }
 
@@ -43,10 +41,6 @@
     schedule();
   }
 
-  if (playback) {
-    playback.hidden = false;
-    playback.addEventListener('click', () => { paused = !paused; schedule(); });
-  }
   // Keep the scene stable while a visitor uses a hero link, then resume.
   // Mouse hover alone must not stop the full-screen desktop slideshow.
   hero.addEventListener('focusin', () => {
