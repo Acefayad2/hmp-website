@@ -4,6 +4,7 @@ import { loadSmsDeliveries } from "./hmp-sms.mts";
 import {latestPublishedDocuments} from "../../document-versions.mjs";
 import {clientMessageAccess} from "../../document-expiry.mjs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import { readMessageHistory } from "./_message-history.mts";
 import { portalPinId, requireClientPin } from "./_client-pin.mts";
 import { isSameOriginMutation, tokenHash, validBearerToken } from "./_conversation-security.mts";
@@ -67,6 +68,17 @@ const sendAdminNotification = async (
   return response.ok;
 };
 
+const queueClientNotification = async (client: SupabaseClient, inquiry: Record<string, unknown>, kind: "client_message" | "client_signin", sourceId: string, emailAccepted = false) => {
+  const {error} = await client.from("hmp_admin_notifications").upsert({
+    ...(kind === "client_message" ? {client_message_id: sourceId} : {client_signin_id: sourceId}),
+    client_name: cleanText(inquiry.client_name, 200) || "Client",
+    title: cleanText(inquiry.service, 200) || "Client Hub",
+    kind,
+    ...(emailAccepted ? {email_accepted_at: new Date().toISOString()} : {}),
+  }, {onConflict: kind === "client_message" ? "client_message_id" : "client_signin_id", ignoreDuplicates: true});
+  if (error) console.error("Client Hub alert could not be queued", {kind, code: error.code});
+};
+
 export const createConversationHandler = ({databaseFactory=getDatabase}={}) => async (request: Request) => {
   const token = validBearerToken(request);
   if (!token) return json({ error: "This private conversation link is invalid or expired." }, 401);
@@ -90,7 +102,14 @@ export const createConversationHandler = ({databaseFactory=getDatabase}={}) => a
     portalPinId(`message:${conversation.id}`, token),
     Netlify.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
     new URL(request.url).searchParams.get("pin") || "");
-  if (pinResponse) return pinResponse;
+  if (pinResponse) {
+    const pinAction = new URL(request.url).searchParams.get("pin");
+    if (pinResponse.ok && (pinAction === "login" || pinAction === "setup")) {
+      await queueClientNotification(client, inquiry, "client_signin", randomUUID()).catch((cause) =>
+        console.error("Client Hub sign-in alert failed", cause));
+    }
+    return pinResponse;
+  }
 
   if (request.method === "GET") {
     // Keep deletion markers until revision selection, otherwise deleting the
@@ -209,7 +228,9 @@ export const createConversationHandler = ({databaseFactory=getDatabase}={}) => a
   if (error || !inserted) return json({ error: "Message could not be sent." }, 502);
   await completeAttachmentUploads(client, attachments);
   await client.from("hmp_client_conversations").update({ last_message_at: now, last_sender: "client", updated_at: now }).eq("id", conversation.id);
-  await sendAdminNotification(inquiry, inserted.id).catch(() => false);
+  const emailAccepted = await sendAdminNotification(inquiry, inserted.id).catch(() => false);
+  await queueClientNotification(client, inquiry, "client_message", inserted.id, emailAccepted).catch((cause) =>
+    console.error("Client Hub message alert failed", cause));
   return json({ ok: true, message: { id: inserted.id, sender: inserted.sender, senderName: inserted.sender_name, body: inserted.body, attachments: inserted.attachments, createdAt: inserted.created_at } });
 };
 
