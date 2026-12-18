@@ -554,6 +554,13 @@
           <button class="secondary-button" id="text-current-link" type="button" hidden>Text current link</button>
           <button class="primary-button" id="open-conversation" type="button" hidden>Open Client Hub</button>
         </div>
+        <div class="client-hub-recipients">
+          <label for="client-hub-additional-emails">Additional Client Hub emails (optional)</label>
+          <textarea id="client-hub-additional-emails" rows="2" placeholder="One email per line"></textarea>
+          <p>The main email chooses the PIN. Additional recipients receive the link after the PIN is set and must get the PIN from the main contact.</p>
+          <button class="secondary-button" id="save-client-hub-emails" type="button">Save additional emails</button>
+          <button class="secondary-button" id="invite-client-hub-emails" type="button">Email additional links</button>
+        </div>
         <p class="form-message" id="conversation-link-message" role="status"></p>
       </section>
       <form class="inquiry-management" id="inquiry-management-form">

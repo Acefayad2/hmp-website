@@ -502,6 +502,9 @@ const openInquiry = (id) => {
   $("#manage-notes").value = item.internalNotes || "";
   setMessage($("#management-message"), "");
   const thread = messageThreads.find((candidate) => candidate.inquiryId === item.id);
+  $("#client-hub-additional-emails").value = (thread?.additionalEmails || []).join("\n");
+  $("#save-client-hub-emails").disabled = !thread;
+  $("#invite-client-hub-emails").disabled = !thread || !(thread.additionalEmails || []).length;
   activeConversationUrl = thread?.clientUrl || "";
   $("#create-conversation-link").textContent = thread ? "Renew private link" : "Create private link";
   $("#copy-conversation-link").hidden = !thread;
@@ -1548,12 +1551,44 @@ const createConversationLink = async () => {
     button.textContent = "Renew private link";
     await copyText(activeConversationUrl);
     await loadMessages();
+    $("#save-client-hub-emails").disabled = false;
+    $("#invite-client-hub-emails").disabled = !$("#client-hub-additional-emails").value.trim();
     setMessage($("#conversation-link-message"), "Secure link created and copied. Send it only to this client.", true);
   } catch (error) {
     setMessage($("#conversation-link-message"), error.message || "Private link could not be created.");
   } finally {
     button.disabled = false;
   }
+};
+
+const updateAdditionalHubEmails = async (invite = false) => {
+  if (!activeInquiryId) return;
+  const status = $("#conversation-link-message");
+  const field = $("#client-hub-additional-emails");
+  const emails = field.value.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
+  if (emails.length > 20) return setMessage(status, "Enter up to 20 additional emails.");
+  if (invite && !window.confirm(`Email the private Client Hub link to ${emails.length} additional recipient${emails.length === 1 ? "" : "s"}? They will need the PIN from the main contact.`)) return;
+  const buttons = [$("#save-client-hub-emails"), $("#invite-client-hub-emails")];
+  buttons.forEach((button) => { button.disabled = true; });
+  setMessage(status, invite ? "Saving and emailing additional links…" : "Saving additional emails…");
+  try {
+    const post = async (action, extra = {}) => {
+      const response = await fetch("/api/hmp-messages", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, inquiryId: activeInquiryId, ...extra }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Client Hub email update failed.");
+      return data;
+    };
+    const saved = await post("save-additional-emails", { emails });
+    if (invite && saved.additionalEmails.length) {
+      const result = await post("invite-additional-emails");
+      const sent = result.results.filter((entry) => entry.sent).length;
+      setMessage(status, `${sent} of ${result.results.length} additional links emailed. The main contact supplies the PIN.`, sent === result.results.length);
+    } else setMessage(status, `${saved.additionalEmails.length} additional email${saved.additionalEmails.length === 1 ? "" : "s"} saved. The main contact supplies the PIN.`, true);
+    field.value = saved.additionalEmails.join("\n");
+    await loadMessages();
+  } catch (error) {
+    setMessage(status, error.message || "Additional emails could not be updated.");
+  } finally { buttons.forEach((button) => { button.disabled = false; }); }
 };
 
 const sendNewConversationLink = async (inquiryId, statusElement, resetPin = false) => {
@@ -1583,6 +1618,8 @@ const sendNewConversationLink = async (inquiryId, statusElement, resetPin = fals
     await loadMessages();
     $("#copy-conversation-link").hidden = false;
     $("#open-conversation").hidden = false;
+    $("#save-client-hub-emails").disabled = false;
+    $("#invite-client-hub-emails").disabled = !$("#client-hub-additional-emails").value.trim();
     $("#create-conversation-link").textContent = "Renew private link";
     if (data.emailed) {
       setMessage(statusElement, `A new private link was emailed to ${clientEmail}. The client can create a new PIN when they open it.`, true);
@@ -2763,6 +2800,8 @@ $("#copy-conversation-link").addEventListener("click", async () => {
 $("#send-new-conversation-link").addEventListener("click", () => {
   if (activeInquiryId) sendNewConversationLink(activeInquiryId, $("#conversation-link-message"));
 });
+$("#save-client-hub-emails").addEventListener("click", () => updateAdditionalHubEmails());
+$("#invite-client-hub-emails").addEventListener("click", () => updateAdditionalHubEmails(true));
 $("#open-conversation").addEventListener("click", () => {
   const thread = messageThreads.find((candidate) => candidate.inquiryId === activeInquiryId);
   if (!thread) return;

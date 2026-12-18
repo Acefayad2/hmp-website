@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import { hubMessages, hubSectionFor, clientAccessNotice } from "../client-hub.js";
 import { createMessagesHandler } from "../netlify/functions/hmp-messages.mts";
+import { conversationToken } from "../netlify/functions/_conversation-security.mts";
+import { portalPinId } from "../netlify/functions/_client-pin.mts";
 
 const conversationId = "11111111-1111-4111-8111-111111111111";
 const inquiryId = "22222222-2222-4222-8222-222222222222";
@@ -18,6 +20,7 @@ function database() {
     hmp_admin_inquiries:[{submission_id:inquiryId,email:"client@example.test",celebration_date:"2026-10-20",second_date:"2026-10-21",start_time:"18:30",end_time:"22:00",location:"The Garden Hall",raw_payload:{"second-start-time":"10:00","second-end-time":"13:00","second-location":"The Terrace","private-field":"Do not expose"}}],
     hmp_client_agreements:[{id:formId,client_email:"client@example.test",status:"Sent",expires_at:"2099-01-01T00:00:00Z",token_nonce:"test-nonce",snapshot:{title:"Event details"}}],
     hmp_client_messages:[],
+    hmp_client_portal_pins:[],
     hmp_seating_records:[
       {key:"public/naija-gala",value:{eventId:seatingEventId}},
       {key:`events/${seatingEventId}`,value:{id:seatingEventId,publicCode:"naija-gala",clientUploadToken:seatingToken,name:"Naija Gala",date:"2026-10-20"}},
@@ -67,6 +70,33 @@ test("hub access notice uses saved portal expiry in Eastern time, including expi
   assert.match(clientAccessNotice({...thread,active:false},now),/^Client access is inactive\. Saved expiration:/);
   assert.match(clientAccessNotice(thread,Date.parse(thread.expiresAt)),/^Client access expired:/);
   for(const expiresAt of [undefined,null,"","invalid"]) assert.match(clientAccessNotice({active:false,expiresAt},now),/expiration is unavailable/);
+});
+
+test("additional Client Hub links require the main contact's PIN before emailing", async () => {
+  const db = database();
+  const hub = db.rows.hmp_client_conversations[0];
+  hub.token_nonce = "existing-nonce";
+  hub.additional_emails = [];
+  const h = handler(db);
+  assert.equal((await handler(db,null)(request({action:"save-additional-emails",inquiryId}))).status,401);
+  assert.equal((await h(request({action:"save-additional-emails",inquiryId},"https://other.test"))).status,403);
+  const saved = await h(request({action:"save-additional-emails",inquiryId,emails:["Guest@Example.test","guest@example.test","client@example.test"]}));
+  assert.equal(saved.status,200);
+  assert.deepEqual((await saved.json()).additionalEmails,["guest@example.test"]);
+  assert.deepEqual(hub.additional_emails,["guest@example.test"]);
+  assert.equal((await h(request({action:"invite-additional-emails",inquiryId}))).status,409);
+  const token = conversationToken(conversationId,hub.token_nonce);
+  db.rows.hmp_client_portal_pins.push({id:portalPinId(`message:${conversationId}`,token),pin_hash:"already-set"});
+  settings.RESEND_API_KEY="test-key";
+  settings.HMP_COMMUNICATION_EMAIL="info@hmpeds.com";
+  const sent=[];
+  const invite = await handler(db,{email:"admin@example.test"},async (_url, options) => { sent.push(JSON.parse(options.body)); return {ok:true}; })(request({action:"invite-additional-emails",inquiryId}));
+  assert.equal(invite.status,200);
+  assert.deepEqual(sent.map((entry)=>entry.to),[["guest@example.test"]]);
+  assert.match(sent[0].html,/get the 6-digit PIN directly from the main client contact/);
+  assert.ok(!sent[0].html.includes("choose your own 6-digit PIN"));
+  delete settings.RESEND_API_KEY;
+  delete settings.HMP_COMMUNICATION_EMAIL;
 });
 
 test("hub expiry notice stays outside tabs and refreshes whenever the selected thread is rendered",()=>{
