@@ -62,6 +62,10 @@
 .agreement-button:disabled { opacity:.5; cursor:wait; }
 .agreement-actions { display:flex; flex-wrap:wrap; gap:12px; margin:20px 0; }
 .agreement-dialog { width:min(900px,calc(100% - 28px)); max-height:88dvh; box-sizing:border-box; overflow:auto; padding:24px; border:1px solid #bda5a3; border-radius:22px; background:#fff8f1; color:#4c3335; }
+.document-template-item,.document-field-row {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #d9c9c5}
+.document-template-item > div {display:flex;gap:8px;flex-wrap:wrap}
+.document-field-row small {display:block;margin-top:4px;color:#7b6465}
+#document-token-buttons {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .agreement-dialog::backdrop { background:#21171899; }
 .agreement-dialog header { display:flex; justify-content:space-between; align-items:start; gap:20px; }
 .agreement-dialog h2 { font-size:27px; line-height:1.2; }

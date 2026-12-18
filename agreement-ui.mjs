@@ -1,5 +1,5 @@
 export const escape = (value = "") => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
-import { formattedPageHTML } from "./agreement-formatting.mjs";
+import { formattedPageHTML, replaceFormattedPage } from "./agreement-formatting.mjs";
 import {richTextHTML} from "./text-formatting.mjs";
 import { signatureDrawingHTML } from "./signature-pad.mjs";
 const drawingsHTML = signature => Object.entries(signature?.drawings || {}).map(([key,drawing]) => {
@@ -93,13 +93,21 @@ export function answersHTML(fields, values = {}, formatting = {}) {
     return `<div><dt>${escape(field.label)}</dt><dd>${field.type === "textarea" && formatting[field.id] ? richTextHTML(formatted,formatting[field.id]) : escape(formatted)}</dd></div>`;
   }).join("")}</dl>`;
 }
-export const termsHTML = snapshot => snapshot.pages.map((page, i) => `<section class="agreement-terms-page"><h3>Agreement text · ${i + 1} / ${snapshot.pages.length}</h3><div>${snapshot.pageFormatting?.[i] ? formattedPageHTML(page,snapshot.pageFormatting[i]) : escape(page)}</div></section>`).join("");
+export const termsHTML = (snapshot, adminAnswers = {}, clientAnswers = {}) => snapshot.pages.map((page, i) => {
+  let text = page, formatting = snapshot.pageFormatting?.[i];
+  if (snapshot.templateId) {
+    const fields = new Map([...snapshot.adminFields,...snapshot.clientFields].map(field => [field.id,field]));
+    const rendered = replaceFormattedPage(text,formatting || [],id => String(adminAnswers[id] || clientAnswers[id] || `[${fields.get(id)?.label || id}]`));
+    text = rendered.text; formatting = rendered.formatting;
+  }
+  return `<section class="agreement-terms-page"><h3>Agreement text · ${i + 1} / ${snapshot.pages.length}</h3><div>${formatting ? formattedPageHTML(text,formatting) : escape(text)}</div></section>`;
+}).join("");
 export const completionHTML = agreement => `<section class="agreement-panel"><h2>Completed client details</h2>${answersHTML(agreement.snapshot.clientFields, agreement.clientAnswers)}<h3>${agreement.snapshot.signatureMode === "on-site-three-signatures" ? "HMP attendant electronic signature" : "Electronic signature"}</h3><p class="agreement-signature">${escape(agreement.signature?.name)}</p><p>${escape(agreement.signature?.consent)}</p>${drawingsHTML(agreement.signature)}<p>Signed: ${escape(agreement.completedAt)}${agreement.adminAnswers.hmpSignedAt ? `<br>HMP signed: ${escape(agreement.adminAnswers.hmpSignedAt)}` : ""}</p><p class="agreement-fingerprint">Record ID: ${escape(agreement.id)}<br>SHA-256 record fingerprint: ${escape(agreement.recordHash)}</p></section>`;
 export function printAgreement(agreement) {
   document.querySelector("#agreement-print")?.remove();
   const section = document.createElement("section");
   section.id = "agreement-print";
-  section.innerHTML = `<h1>${escape(agreement.snapshot.title)}</h1><p>HMP Luxury Event Services · ${escape(agreement.status)} · Version ${escape(agreement.snapshot.version)}</p><p>For ${escape(agreement.clientName)} (${escape(agreement.clientEmail)})</p><p>The completed details below supply the corresponding blanks in the agreement text. Event-date placeholders refer to the event date supplied below.</p>${agreement.snapshot.adminFields.some(field => !field.hideEmpty || agreement.adminAnswers[field.id]) ? `<h2>${["custom-agreement", "general-agreement"].includes(agreement.snapshot.id) ? "Additional details" : "HMP service details"}</h2>${answersHTML(agreement.snapshot.adminFields, agreement.adminAnswers,agreement.snapshot.answerFormatting)}` : ""}${agreement.status === "Completed" ? completionHTML(agreement) : "<p>Unsigned preview — not a completed agreement.</p>"}<h2>Agreement terms</h2>${termsHTML(agreement.snapshot)}`;
+  section.innerHTML = `<h1>${escape(agreement.snapshot.title)}</h1><p>HMP Luxury Event Services · ${escape(agreement.status)} · Version ${escape(agreement.snapshot.version)}</p><p>For ${escape(agreement.clientName)} (${escape(agreement.clientEmail)})</p><p>The completed details below supply the corresponding blanks in the agreement text. Event-date placeholders refer to the event date supplied below.</p>${agreement.snapshot.adminFields.some(field => !field.hideEmpty || agreement.adminAnswers[field.id]) ? `<h2>${["custom-agreement", "general-agreement"].includes(agreement.snapshot.id) ? "Additional details" : "HMP service details"}</h2>${answersHTML(agreement.snapshot.adminFields, agreement.adminAnswers,agreement.snapshot.answerFormatting)}` : ""}${agreement.status === "Completed" ? completionHTML(agreement) : "<p>Unsigned preview — not a completed agreement.</p>"}<h2>Agreement terms</h2>${termsHTML(agreement.snapshot,agreement.adminAnswers,agreement.clientAnswers)}`;
   document.body.append(section);
   document.body.classList.add("printing-agreement");
   window.addEventListener("afterprint", () => {section.remove(); document.body.classList.remove("printing-agreement");}, {once:true});

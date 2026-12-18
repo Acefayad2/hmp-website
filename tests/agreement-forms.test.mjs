@@ -6,6 +6,7 @@ import { createAgreementHandler } from "../netlify/functions/hmp-agreement-forms
 import { fieldsHTML, answersHTML } from "../agreement-ui.mjs";
 import { informationTemplates } from "../information-form-schema.mjs";
 import {expiryDateAfter,linkExpiration} from "../document-expiry.mjs";
+import {validateDocumentTemplate} from "../document-template.mjs";
 
 globalThis.Netlify = {env:{get:name => ({SUPABASE_URL:"https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY:"test-only-secret", HMP_ADMIN_EMAILS:"admin@example.test", RESEND_API_KEY:"test-only-resend", HMP_CONTRACT_FROM_EMAIL:"forms@example.test"})[name]}};
 const id = "11111111-1111-4111-8111-111111111111";
@@ -130,6 +131,24 @@ const request = (route, method="GET", body, token) => new Request(`https://hmped
 function handlerFor(rows, admin=true, send=async()=>new Response("{}",{status:200})) {
   return createAgreementHandler({getUserFn:async()=>admin ? {email:"admin@example.test"} : null, databaseFactory:()=>fakeDatabase(rows), fetchFn:send});
 }
+
+test("saved document template creates an isolated agreement with HMP and client fields",async()=>{
+  const templateId="22222222-2222-4222-8222-222222222222", updatedAt="2026-12-18T10:00:00Z";
+  const snapshot=validateDocumentTemplate({title:"Custom agreement",pages:["Service: {{docFieldValue1}}. Event: {{docFieldValue2}}."],pageFormatting:[[]],
+    adminFields:[{id:"docFieldValue1",label:"Service",type:"text",required:true}],
+    clientFields:[{id:"docFieldValue2",label:"Event date",type:"date",required:true}]});
+  const rows=[{id:templateId,snapshot,updated_at:updatedAt}],handler=handlerFor(rows);
+  const body={templateId:"general-agreement",documentTemplateId:templateId,documentTemplateUpdatedAt:updatedAt,
+    title:snapshot.title,pages:snapshot.pages,pageFormatting:snapshot.pageFormatting,clientName:"Ada Client",clientEmail:"ada@example.test",answers:{docFieldValue1:"Guest seating"}};
+  const created=await handler(request("hmp-agreement-forms","POST",body));
+  assert.equal(created.status,201);
+  const agreement=(await created.json()).agreement;
+  assert.equal(agreement.snapshot.templateId,templateId);
+  assert.equal(agreement.adminAnswers.docFieldValue1,"Guest seating");
+  assert.equal(agreement.snapshot.clientFields[2].id,"docFieldValue2");
+  assert.deepEqual(rows[0].snapshot,snapshot);
+  assert.equal((await handler(request("hmp-agreement-forms","POST",{...body,documentTemplateUpdatedAt:"stale"}))).status,409);
+});
 
 test("bank progress saves across devices, rejects stale saves/submissions and never completes or emails",async()=>{
   const row=rowFor("money-bank-verification"),original=structuredClone(row),token=agreementToken(id,"seed");

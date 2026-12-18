@@ -1,0 +1,110 @@
+import {agreementRequest,escape} from "../agreement-ui.mjs";
+import {agreementEditorHTML,mountAgreementEditors,readAgreementEditor} from "./agreement-text-editor.js";
+import {validateDocumentTemplate} from "../document-template.mjs";
+
+const endpoint = "/api/hmp-document-templates";
+const list = document.querySelector("#document-template-list");
+const dialog = document.createElement("dialog");
+dialog.className = "agreement-dialog";
+dialog.id = "document-creation-dialog";
+dialog.setAttribute("aria-labelledby","document-creation-heading");
+document.body.append(dialog);
+let templates = [], current = null, busy = false, dirty = false, onUse;
+let activeEditor = null;
+const empty = () => ({title:"Untitled document",pages:["Document title\n\nWrite your terms here."],pageFormatting:[[]],adminFields:[],clientFields:[]});
+
+function fieldsMarkup(fields, owner) {
+  return fields.map(field => `<div class="document-field-row"><span><strong>${escape(field.label)}</strong><small>${escape(field.type)} · ${field.required ? "Required" : "Optional"} · {{${escape(field.id)}}}</small></span><button type="button" class="agreement-button secondary" data-remove-field="${escape(field.id)}" data-owner="${owner}">Remove</button></div>`).join("") || "<p>No fields yet.</p>";
+}
+function saveEditorState() {
+  if (!current) return;
+  current.snapshot.title = dialog.querySelector('[name="documentTitle"]').value;
+  const pages = [...dialog.querySelectorAll("[data-agreement-editor]")].map(readAgreementEditor);
+  current.snapshot.pages = pages.map(page => page.text);
+  current.snapshot.pageFormatting = pages.map(page => page.formatting);
+}
+function render() {
+  const value = current.snapshot;
+  dialog.innerHTML = `<header><div><p>HMP ADMIN</p><h2 id="document-creation-heading">Document creation center</h2></div><button class="agreement-button secondary" type="button" id="document-close">Close</button></header>
+    <p>Create reusable wording and add fields for HMP or the client. Each client receives a separate agreement copy to complete and sign.</p>
+    <label class="agreement-field">Template name<input name="documentTitle" maxlength="200" required value="${escape(value.title)}"></label>
+    <section class="agreement-panel"><h3>Fill-in fields</h3><p>Add a field, then insert its tag where its value should appear in the document. The signer name and email fields are always included on the client form.</p>
+      <h4>HMP fills before sending</h4><div id="document-admin-fields">${fieldsMarkup(value.adminFields,"admin")}</div>
+      <h4>Client fills before signing</h4><div id="document-client-fields">${fieldsMarkup(value.clientFields,"client")}</div>
+      <div class="agreement-grid"><label class="agreement-field">Field owner<select name="fieldOwner"><option value="admin">HMP</option><option value="client">Client</option></select></label>
+      <label class="agreement-field">Field label<input name="fieldLabel" maxlength="120" placeholder="Event date"></label>
+      <label class="agreement-field">Field type<select name="fieldType"><option value="text">Short text</option><option value="textarea">Long text</option><option value="email">Email</option><option value="tel">Phone</option><option value="date">Date</option><option value="time">Time</option><option value="number">Number</option><option value="money">Amount</option></select></label>
+      <label class="agreement-checkbox"><input name="fieldRequired" type="checkbox"><span>Required before ${value.title ? "sharing or signing" : "continuing"}</span></label></div>
+      <button class="agreement-button secondary" type="button" id="document-add-field">Add field</button></section>
+    <section class="agreement-panel"><h3>Document wording</h3><p>Select text to format it. Use the field buttons to place a fill-in value at the cursor. You can also type its tag, such as {{docFieldEventDate}}.</p>
+      <div id="document-token-buttons">${[{id:"clientName",label:"Signer name"},{id:"email",label:"Client email"},...value.adminFields,...value.clientFields].map(field => `<button class="agreement-button secondary" type="button" data-insert-field="${escape(field.id)}">Insert ${escape(field.label)}</button>`).join(" ")}</div>
+      <div id="document-pages">${value.pages.map((_,index) => agreementEditorHTML(index)).join("")}</div>
+      <button class="agreement-button secondary" type="button" id="document-add-page">Add section</button>
+      <button class="agreement-button secondary" type="button" id="document-remove-page" ${value.pages.length === 1 ? "disabled" : ""}>Remove last section</button></section>
+    <div class="agreement-actions"><button class="agreement-button" type="button" id="document-save">Save reusable template</button>${current.id ? '<button class="agreement-button secondary" type="button" id="document-use">Create client agreement</button>' : ""}</div><p class="agreement-status" id="document-status" role="status"></p>`;
+  mountAgreementEditors(dialog,value,() => {dirty = true;});
+  dialog.querySelectorAll("[data-agreement-editor]").forEach(editor => editor.addEventListener("focus",() => {activeEditor = editor;}));
+  dialog.querySelector('[name="documentTitle"]').addEventListener("input",() => {dirty = true;});
+  dialog.querySelector("#document-close").onclick = close;
+  dialog.querySelector("#document-add-field").onclick = () => {
+    const label = dialog.querySelector('[name="fieldLabel"]').value.trim();
+    if (!label) {dialog.querySelector("#document-status").textContent="Enter a field label."; return;}
+    if (value.adminFields.length + value.clientFields.length >= 30) {dialog.querySelector("#document-status").textContent="This template can have up to 30 fields."; return;}
+    saveEditorState();
+    const used = new Set([...value.adminFields,...value.clientFields].map(field => field.id));
+    let number = 1; while (used.has(`docFieldValue${number}`)) number++;
+    value[dialog.querySelector('[name="fieldOwner"]').value === "client" ? "clientFields" : "adminFields"].push({id:`docFieldValue${number}`,label,type:dialog.querySelector('[name="fieldType"]').value,required:dialog.querySelector('[name="fieldRequired"]').checked});
+    dirty = true; render();
+  };
+  dialog.querySelectorAll("[data-remove-field]").forEach(button => button.onclick = () => {
+    saveEditorState();
+    const key = button.dataset.owner === "client" ? "clientFields" : "adminFields";
+    const id = button.dataset.removeField;
+    if (value.pages.some(page => page.includes(`{{${id}}}`))) {dialog.querySelector("#document-status").textContent="Remove this field’s tag from the document wording first.";return;}
+    value[key] = value[key].filter(field => field.id !== id);
+    dirty = true; render();
+  });
+  dialog.querySelector("#document-token-buttons").addEventListener("pointerdown",event => {if (event.target.closest("[data-insert-field]")) event.preventDefault();});
+  dialog.querySelectorAll("[data-insert-field]").forEach(button => button.onclick = () => {
+    const editor = activeEditor?.isConnected ? activeEditor : dialog.querySelector("[data-agreement-editor]");
+    editor.focus(); document.execCommand("insertText",false,`{{${button.dataset.insertField}}}`); dirty = true;
+  });
+  dialog.querySelector("#document-add-page").onclick = () => {saveEditorState(); value.pages.push("New section\n");value.pageFormatting.push([]);dirty=true;render();};
+  dialog.querySelector("#document-remove-page").onclick = () => {saveEditorState();value.pages.pop();value.pageFormatting.pop();dirty=true;render();};
+  dialog.querySelector("#document-save").onclick = save;
+  dialog.querySelector("#document-use")?.addEventListener("click",() => {if (dirty) {dialog.querySelector("#document-status").textContent="Save this template before creating a client agreement.";return;} onUse(current);dialog.close();});
+}
+function close() {if (busy || (dirty && !confirm("Discard unsaved document changes?"))) return; dirty=false;dialog.close();}
+dialog.addEventListener("cancel",event => {if (busy || (dirty && !confirm("Discard unsaved document changes?"))) event.preventDefault(); else dirty=false;});
+async function save() {
+  const status = dialog.querySelector("#document-status");
+  try {
+    saveEditorState();
+    const snapshot = validateDocumentTemplate(current.snapshot);
+    busy = true; status.textContent="Saving template…";
+    const data = await agreementRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...snapshot,id:current.id,updatedAt:current.updatedAt})});
+    current = {...data.template,snapshot:data.template.snapshot,updatedAt:data.template.updated_at};
+    dirty = false; status.textContent="Template saved. You can now create a client agreement.";
+    await loadDocumentTemplates(); render(); dialog.querySelector("#document-status").textContent="Template saved. You can now create a client agreement.";
+  } catch(error) {status.textContent=error.message;} finally {busy=false;}
+}
+export async function loadDocumentTemplates() {
+  if (!list) return;
+  try {
+    const data = await agreementRequest(endpoint);
+    templates = data.templates || [];
+    list.innerHTML = templates.length ? templates.map(template => `<div class="document-template-item"><strong>${escape(template.title)}</strong><div><button type="button" class="agreement-button secondary" data-edit-template="${escape(template.id)}">Edit template</button><button type="button" class="agreement-button" data-use-template="${escape(template.id)}">Create client agreement</button></div></div>`).join("") : "<p>No reusable documents yet. Create one from scratch above.</p>";
+  } catch(error) {list.textContent=`Document templates could not load: ${error.message}`;}
+}
+export function mountDocumentCreationCenter(use) {
+  onUse = use;
+  document.querySelector("#create-document-template-button")?.addEventListener("click",() => {current={snapshot:empty()};dirty=false;render();dialog.showModal();});
+  list?.addEventListener("click",event => {
+    const button = event.target.closest("[data-edit-template], [data-use-template]");
+    if (!button) return;
+    const template = templates.find(item => item.id === (button.dataset.editTemplate || button.dataset.useTemplate));
+    if (!template) return;
+    if (button.dataset.useTemplate) return onUse(template);
+    current={id:template.id,updatedAt:template.updated_at,snapshot:structuredClone(template.snapshot)};dirty=false;render();dialog.showModal();
+  });
+}

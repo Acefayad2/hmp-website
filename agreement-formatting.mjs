@@ -39,7 +39,7 @@ export function formattedPageHTML(text, formatting = []) {
 // Replace placeholders while moving formatting ranges with the text they describe.
 export function replaceFormattedPage(text, formatting, replace) {
   const runs = validatePageFormatting(text, formatting);
-  const matches = [...text.matchAll(/\{\{([A-Za-z]+)\}\}/g)].map(match => ({start:match.index, end:match.index+match[0].length, value:replace(match[1])}));
+  const matches = [...text.matchAll(/\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g)].map(match => ({start:match.index, end:match.index+match[0].length, value:replace(match[1])}));
   const position = (index, ending) => {
     let delta = 0;
     for (const match of matches) {
@@ -55,6 +55,6 @@ export function replaceFormattedPage(text, formatting, replace) {
     if (end > start) updated.push({...run,start,end});
   }
   let index = 0;
-  const value = text.replace(/\{\{([A-Za-z]+)\}\}/g, () => matches[index++].value);
+  const value = text.replace(/\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g, () => matches[index++].value);
   return {text:value, formatting:validatePageFormatting(value,updated)};
 }
