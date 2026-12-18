@@ -91,7 +91,8 @@ test("three original information forms are native templates, separate from contr
   const html = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
   const forms = html.slice(html.indexOf('id="forms-workspace"'), html.indexOf('id="contract-workspace"'));
   assert.match(forms, /id="information-list"/);
-  assert.match(forms, /id="create-receipt"/);
+  assert.doesNotMatch(forms, /id="create-receipt"/);
+  assert.match(html.slice(html.indexOf('id="receipts-workspace"'),html.indexOf('id="forms-workspace"')), /id="create-receipt"/);
   assert.doesNotMatch(forms, /href="https:\/\/forms.gle/);
   assert.match(html, /id="agreement-template-list"/);
 });

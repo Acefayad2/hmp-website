@@ -23,13 +23,14 @@ test("each inquiry date precedes its own event details and service summary stays
   }
 });
 
-test("Admin navigation, guidance and both document workspace titles say Agreements", () => {
+test("Admin navigation groups document types under Documents", () => {
   const html = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
   const js = readFileSync(new URL("../src/admin.js", import.meta.url), "utf8");
-  assert.equal(html.match(/Invoices &amp; Agreements/g)?.length, 2);
-  assert.equal(js.match(/title: "Invoices & Agreements"/g)?.length, 2);
+  assert.match(html, /data-workspace-group="documents">Documents<\/a>/);
+  assert.equal((html.match(/data-document-view=/g) || []).length, 7);
+  assert.equal((js.match(/title: "Documents"/g) || []).length, 7);
   assert.doesNotMatch(html + js, /Invoices (?:&amp;|&) Contracts/);
-  assert.match(html, /href="\/admin\?view=invoices"/);
+  assert.match(html, /href="\/admin\?view=proposals"/);
 });
 
 test("Money Bank hides only Admin terms preview, retaining signed and printed terms", () => {

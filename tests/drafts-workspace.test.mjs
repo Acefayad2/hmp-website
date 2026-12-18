@@ -82,11 +82,11 @@ test("proposal drafts are admin-only, private until sent, and editable after sav
   assert.deepEqual((await after.json()).drafts, []);
 });
 
-test("Drafts has a sidebar route, grouped view, save control, and search", () => {
+test("Drafts has a Documents tab, grouped view, save control, and search", () => {
   const html = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
   const source = readFileSync(new URL("../src/admin.js", import.meta.url), "utf8");
   const search = readFileSync(new URL("../src/admin-search.js", import.meta.url), "utf8");
-  assert.match(html, /data-workspace-view="drafts">Drafts<\/a>/);
+  assert.match(html, /data-document-view="drafts" aria-controls="drafts-workspace"/);
   assert.match(html, /id="drafts-groups"/);
   assert.match(html, /id="save-proposal-draft"/);
   assert.match(source, /activeWorkspaceView === "drafts"\) return loadDrafts\(\)/);

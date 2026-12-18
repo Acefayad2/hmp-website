@@ -13,10 +13,11 @@ const element = (dataset = {}) => ({
   removeAttribute(name) { delete this.attributes[name]; },
 });
 
-test("invoices and contracts share one sidebar selection while preserving their routes and loaders", () => {
+test("all document types share one sidebar selection and keep their routes and loaders", () => {
   const nodes = new Map();
-  const tabs = [element({ documentView: "invoices" }), element({ documentView: "contracts" })];
-  const links = [element({ workspaceView: "invoices", workspaceGroup: "documents" }), element({ workspaceView: "messages" }), element({ workspaceView: "forms" }), element({ workspaceView: "proposals" })];
+  const documentViews = ["proposals","contracts","invoices","receipts","forms","templates","drafts"];
+  const tabs = documentViews.map(documentView => element({documentView}));
+  const links = [element({workspaceView:"proposals",workspaceGroup:"documents"}),element({workspaceView:"messages"})];
   const calls = [];
   const paths = [];
   const $ = (selector) => {
@@ -29,18 +30,22 @@ test("invoices and contracts share one sidebar selection while preserving their 
     setMessage: (node, text) => { node.textContent = text; },
     loadMessageSignature: () => Promise.resolve(),
     history: { pushState: (_, __, path) => paths.push(path) },
-    ...Object.fromEntries(["Invoices", "Contracts", "Messages", "Reviews", "AgreementForms", "InformationForms"].map((name) => [
+    ...Object.fromEntries(["Invoices", "Contracts", "Messages", "Reviews", "AgreementForms", "InformationForms", "DocumentTemplates", "Drafts"].map((name) => [
       `load${name}`, () => { calls.push(name); return Promise.resolve(); },
     ])),
   };
   const navigate = runInNewContext(`let activeWorkspaceView; ${config}\n${navigation}\nsetWorkspaceView`, context);
-  for (const view of ["invoices", "contracts"]) {
+  for (const view of documentViews) {
     navigate(view, true);
-    assert.equal($(".dashboard-header h1").textContent, "Invoices & Agreements");
+    assert.equal($(".dashboard-header h1").textContent, "Documents");
     assert.equal($("#document-tabs").hidden, false);
     assert.equal($("#invoice-workspace").hidden, view !== "invoices");
     assert.equal($("#contract-workspace").hidden, view !== "contracts");
-    assert.equal($("#forms-workspace").hidden, true);
+    assert.equal($("#forms-workspace").hidden, view !== "forms");
+    assert.equal($("#receipts-workspace").hidden, view !== "receipts");
+    assert.equal($("#templates-workspace").hidden, view !== "templates");
+    assert.equal($("#proposals-workspace").hidden, view !== "proposals");
+    assert.equal($("#drafts-workspace").hidden, view !== "drafts");
     assert.equal(links[0].attributes["aria-current"], "page");
     for (const tab of tabs) {
       assert.equal(tab.attributes["aria-selected"], String(tab.dataset.documentView === view));
@@ -52,51 +57,32 @@ test("invoices and contracts share one sidebar selection while preserving their 
   assert.equal($("#invoice-workspace").hidden, true);
   assert.equal($("#contract-workspace").hidden, true);
   assert.equal(links[0].attributes["aria-current"], undefined);
-  assert.deepEqual(calls, ["Invoices", "AgreementForms", "Contracts", "Messages"]);
-  assert.deepEqual(paths, ["/admin?view=invoices", "/admin?view=contracts", "/admin?view=messages"]);
-  for (const view of ["forms", "events"]) {
-    navigate(view, true);
-    assert.equal($(".dashboard-header h1").textContent, "Forms");
-    assert.equal($("#forms-workspace").hidden, false);
-    assert.equal($("#document-tabs").hidden, true);
-    assert.equal($("#contract-workspace").hidden, true);
-    assert.equal($("#workspace-empty").hidden, true);
-    assert.equal(links[2].attributes["aria-current"], "page");
-    assert.equal(links[0].attributes["aria-current"], undefined);
-    assert.equal(paths.at(-1), "/admin?view=forms");
-    assert.equal(calls.at(-1), "InformationForms", "Forms navigation loads saved native responses");
-  }
-  navigate("invoices");
-  assert.equal($("#forms-workspace").hidden, true);
-  navigate("proposals", true);
-  assert.equal($(".dashboard-header h1").textContent, "Proposals");
-  assert.equal($("#proposals-workspace").hidden, false);
-  assert.equal($("#document-tabs").hidden, true);
-  assert.equal($("#invoice-workspace").hidden, true);
-  assert.equal($("#contract-workspace").hidden, true);
-  assert.equal($("#messages-workspace").hidden, true);
-  assert.equal(links[3].attributes["aria-current"], "page");
-  assert.equal(links[0].attributes["aria-current"], undefined);
-  assert.equal(paths.at(-1), "/admin?view=proposals");
-  assert.equal(calls.at(-1), "Messages");
-  navigate("invoices");
-  assert.equal($("#proposals-workspace").hidden, true);
+  assert.deepEqual(paths,[...documentViews.map(view => `/admin?view=${view}`),"/admin?view=messages"]);
+  assert.ok(calls.includes("InformationForms"));
+  assert.ok(calls.includes("DocumentTemplates"));
+  navigate("events",true);
+  assert.equal($("#forms-workspace").hidden,false);
+  assert.equal(links[0].attributes["aria-current"],"page");
+  navigate("documents",true);
+  assert.equal($("#proposals-workspace").hidden,false);
+  assert.equal(paths.at(-1),"/admin?view=proposals");
 });
 
-test("sidebar has one document entry and both accessible tab panels remain available", () => {
+test("sidebar has one Documents entry and each document type has an accessible tab panel", () => {
   const html = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
   assert.equal((html.match(/data-workspace-group="documents"/g) || []).length, 1);
-  assert.doesNotMatch(html, /class="rail-link"[^>]*data-workspace-view="contracts"/);
+  assert.match(html, /data-workspace-group="documents">Documents<\/a>/);
   assert.match(html, /id="document-tabs" role="tablist"/);
-  assert.match(html, /id="invoice-workspace" role="tabpanel" aria-labelledby="invoices-tab"/);
-  assert.match(html, /id="contract-workspace" role="tabpanel" aria-labelledby="contracts-tab"/);
-  assert.match(html, /data-workspace-view="forms">Forms<\/a>/);
-  assert.match(html, /data-workspace-view="proposals">Proposals<\/a>/);
+  for (const [view,id] of [["proposals","proposals-workspace"],["contracts","contract-workspace"],["invoices","invoice-workspace"],["receipts","receipts-workspace"],["forms","forms-workspace"],["templates","templates-workspace"],["drafts","drafts-workspace"]]) {
+    assert.match(html,new RegExp(`data-document-view="${view}" aria-controls="${id}"`));
+    assert.match(html,new RegExp(`id="${id}" role="tabpanel"`));
+  }
   assert.doesNotMatch(html, /data-workspace-view="events"/);
   const forms = html.slice(html.indexOf('id="forms-workspace"'), html.indexOf('id="contract-workspace"'));
   assert.match(forms, /id="client-google-forms"/);
   assert.doesNotMatch(forms, /id="agreement-template-list"/);
-  assert.match(html.slice(html.indexOf('id="contract-workspace"')), /id="agreement-template-list"/);
+  assert.match(html.slice(html.indexOf('id="templates-workspace"')), /id="agreement-template-list"/);
+  assert.match(html.slice(html.indexOf('id="templates-workspace"')), /id="document-template-list"/);
   assert.match(html.slice(html.indexOf('id="contract-workspace"')), /id="contract-list"/);
   assert.doesNotMatch(html, /id="agreement-list"|<h3>Agreement records<\/h3>/);
 });

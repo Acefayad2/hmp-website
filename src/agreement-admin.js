@@ -8,6 +8,7 @@ import {updateAgreementList} from "./agreement-list.js";
 import {applyClientProfile, mountClientProfilePicker} from "./client-profile-picker.js";
 import {templateSnapshot} from "../document-template.mjs";
 import {mountDocumentCreationCenter, loadDocumentTemplates} from "./document-creation-center.js";
+export {loadDocumentTemplates};
 
 const $ = selector => document.querySelector(selector);
 const endpoint = "/api/hmp-agreement-forms";
