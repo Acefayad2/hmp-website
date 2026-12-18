@@ -754,6 +754,7 @@ footer,
 }
 
 .service-carousel-track {
+  display: grid;
   min-height: clamp(650px, 58vw, 820px);
 }
 
@@ -761,15 +762,27 @@ footer,
   display: none !important;
 }
 
-.service-slide.is-active {
-  animation: service-slide-in 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.service-slide {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 520ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 520ms;
 }
 
-@keyframes service-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
+.service-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 520ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
 }
 
 .service-carousel-controls {
@@ -997,8 +1010,9 @@ footer,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .service-slide.is-active {
-    animation: none;
+  .service-slide {
+    transform: none;
+    transition: none;
   }
 }
 
