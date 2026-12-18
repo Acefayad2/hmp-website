@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+test.skip(!process.env.HMP_TEST_SOURCE,"This isolated editor test imports source modules; run with HMP_TEST_SOURCE=1.");
 
 test("Admin creates a reusable document and starts a client agreement",async({page})=>{
   const templates=[];
