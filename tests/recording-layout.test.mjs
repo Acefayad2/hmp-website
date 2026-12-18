@@ -36,5 +36,5 @@ test("Money Bank hides only Admin terms preview, retaining signed and printed te
   const admin = readFileSync(new URL("../src/agreement-admin.js", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../agreement-ui.mjs", import.meta.url), "utf8");
   assert.match(admin, /active\.snapshot\.id !== "money-bank-verification" \? `<details class="agreement-panel"><summary>Review full agreement text/);
-  assert.match(ui, /<h2>Agreement terms<\/h2>\$\{termsHTML\(agreement\.snapshot\)\}/);
+  assert.match(ui, /<h2>Agreement terms<\/h2>\$\{termsHTML\(agreement\.snapshot,agreement\.adminAnswers,agreement\.clientAnswers\)\}/);
 });

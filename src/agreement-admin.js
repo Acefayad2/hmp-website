@@ -6,6 +6,8 @@ import {mountDocumentVersions} from "./document-versions.js";
 import {chooseDocumentSharing, copySharedLink, createInteractionGuard} from "./document-sharing.js";
 import {updateAgreementList} from "./agreement-list.js";
 import {applyClientProfile, mountClientProfilePicker} from "./client-profile-picker.js";
+import {templateSnapshot} from "../document-template.mjs";
+import {mountDocumentCreationCenter, loadDocumentTemplates} from "./document-creation-center.js";
 
 const $ = selector => document.querySelector(selector);
 const endpoint = "/api/hmp-agreement-forms";
@@ -39,6 +41,13 @@ function startTemplate(template) {
   active = {snapshot:newAgreementSnapshot(template,terms[template.id]), status:"Draft", adminAnswers:{}, clientName:"", clientEmail:"", inquiryId:""};
   link = ""; dirty = false; renderEditor(); dialog.showModal();
 }
+function startSavedDocument(template) {
+  const base = agreementTemplates.find(item => item.id === "general-agreement");
+  active = {snapshot:{...newAgreementSnapshot(base,terms[base.id]),...templateSnapshot(template.snapshot,template.id)},documentTemplateId:template.id,documentTemplateUpdatedAt:template.updated_at,
+    status:"Draft",adminAnswers:{},clientName:"",clientEmail:"",inquiryId:""};
+  link = ""; dirty = false; renderEditor(); dialog.showModal();
+}
+mountDocumentCreationCenter(startSavedDocument);
 $("#create-service-agreement-button").addEventListener("click", () => startTemplate(agreementTemplates.find(item => item.id === "custom-agreement")));
 $("#create-general-agreement-button").addEventListener("click", () => startTemplate(agreementTemplates.find(item => item.id === "general-agreement")));
 $("#create-bank-verification").addEventListener("click", () => startTemplate(agreementTemplates.find(item => item.id === "money-bank-verification")));
@@ -48,6 +57,7 @@ export async function loadAgreementForms() {
   try {
     const data = await agreementRequest(endpoint);
     updateAgreementList("agreements", {rows:data.agreements || [], loading:false});
+    void loadDocumentTemplates();
   } catch (error) {
     updateAgreementList("agreements", {loading:false, error:`Template agreements could not be refreshed: ${error.message} Use Refresh to try again.`});
   }
@@ -281,7 +291,7 @@ async function perform(action, sharing = {}) {
     dialog.querySelectorAll("[data-agreement-editor]").forEach(item => item.setAttribute("contenteditable","false"));
     status.textContent = action === "send" ? "Preparing and sending client form…" : "Saving…";
     if (values) {
-      const data = await agreementRequest(endpoint, {method:active.id ? "PATCH" : "POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:active.id, action:"save", updatedAt:active.updatedAt, templateId:active.snapshot.id, title:values.title, pages:values.pages, pageFormatting:values.pageFormatting, clientName:values.clientName, clientEmail:values.clientEmail, clientEntersSignerName:values.clientEntersSignerName, extraFields:values.extraFields, answers:values.rawAdminAnswers, answerFormatting:values.answerFormatting, approvalWording:values.approvalWording})});
+      const data = await agreementRequest(endpoint, {method:active.id ? "PATCH" : "POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:active.id, action:"save", updatedAt:active.updatedAt, templateId:active.snapshot.id, documentTemplateId:active.documentTemplateId || active.snapshot.templateId, documentTemplateUpdatedAt:active.documentTemplateUpdatedAt, title:values.title, pages:values.pages, pageFormatting:values.pageFormatting, clientName:values.clientName, clientEmail:values.clientEmail, clientEntersSignerName:values.clientEntersSignerName, extraFields:values.extraFields, answers:values.rawAdminAnswers, answerFormatting:values.answerFormatting, approvalWording:values.approvalWording})});
       active = data.agreement; dirty = false;
     }
     let warning = "";

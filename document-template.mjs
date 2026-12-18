@@ -1,0 +1,35 @@
+import {validatePageFormatting} from "./agreement-formatting.mjs";
+
+const allowedTypes = new Set(["text", "textarea", "email", "tel", "date", "time", "number", "money"]);
+export const documentField = field => {
+  if (!field || !/^docField[A-Z][A-Za-z0-9]{0,28}$/.test(field.id) ||
+    typeof field.label !== "string" || !field.label.trim() || field.label.trim().length > 120 ||
+    !allowedTypes.has(field.type) || typeof field.required !== "boolean") throw new Error("Invalid document field.");
+  return {id:field.id,label:field.label.trim(),type:field.type,required:field.required};
+};
+
+export function validateDocumentTemplate(input) {
+  const title = typeof input?.title === "string" ? input.title.trim() : "";
+  if (!title || title.length > 200) throw new Error("Enter a document title (up to 200 characters).");
+  if (!Array.isArray(input.pages) || !input.pages.length || input.pages.length > 9 ||
+    input.pages.some(page => typeof page !== "string" || !page.trim() || page.length > 15000) ||
+    input.pages.join("").length > 85000) throw new Error("Enter up to nine nonempty document sections (15,000 characters each).");
+  if (!Array.isArray(input.pageFormatting) || input.pageFormatting.length !== input.pages.length) throw new Error("Document formatting must match its sections.");
+  const pageFormatting = input.pages.map((page,index) => validatePageFormatting(page,input.pageFormatting[index]));
+  const adminFields = Array.isArray(input.adminFields) ? input.adminFields.map(documentField) : [];
+  const clientFields = Array.isArray(input.clientFields) ? input.clientFields.map(documentField) : [];
+  if (adminFields.length + clientFields.length > 30) throw new Error("Add up to 30 document fields.");
+  const ids = [...adminFields,...clientFields].map(field => field.id);
+  if (new Set(ids).size !== ids.length) throw new Error("Document field IDs must be unique.");
+  const known = new Set(["clientName","email",...ids]);
+  for (const page of input.pages) for (const match of page.matchAll(/\{\{([^{}]+)\}\}/g)) {
+    if (!known.has(match[1])) throw new Error(`Unknown document field: ${match[1]}.`);
+  }
+  return {title,pages:input.pages,pageFormatting,adminFields,clientFields};
+}
+
+export function templateSnapshot(input, id) {
+  const value = validateDocumentTemplate(input);
+  return {id:"general-agreement",templateId:id,title:value.title,version:new Date().toISOString(),sourceFile:"HMP Document Creation Center",sourceSha256:null,pages:value.pages,pageFormatting:value.pageFormatting,
+    adminFields:value.adminFields,clientFields:[{id:"clientName",label:"Signer full name",type:"text",required:true},{id:"email",label:"Email address",type:"email",required:true},...value.clientFields],clientEntersSignerName:true};
+}

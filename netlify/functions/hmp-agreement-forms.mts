@@ -8,6 +8,7 @@ import { isSameOriginMutation, validBearerToken } from "./_conversation-security
 import {latestDocumentRows} from "../../document-versions.mjs";
 import {linkExpiration} from "../../document-expiry.mjs";
 import {cleanBankProgress} from "../../agreement-progress.mjs";
+import {templateSnapshot} from "../../document-template.mjs";
 
 const json = (body: unknown, status = 200) => Response.json(body, {status, headers:{"Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"}});
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]!);
@@ -79,7 +80,15 @@ export function createAgreementHandler({getUserFn = getUser, databaseFactory = c
         return json({agreements:latestDocumentRows(data || [])});
       }
       if (request.method === "POST") {
-        const snapshot = editableSnapshot(snapshotFor(body.templateId), body);
+        let base = snapshotFor(body.templateId);
+        if (body.documentTemplateId) {
+          if (!uuidPattern.test(body.documentTemplateId) || body.templateId !== "general-agreement") return json({error:"Invalid document template"},400);
+          const {data:template,error:templateError} = await db.from("hmp_document_templates").select("snapshot,updated_at").eq("id",body.documentTemplateId).maybeSingle();
+          if (templateError || !template) return json({error:"Document template could not be loaded"},404);
+          if (body.documentTemplateUpdatedAt !== template.updated_at) return json({error:"This document template changed. Reopen it before creating a client agreement."},409);
+          base = {...base,...templateSnapshot(template.snapshot,body.documentTemplateId)};
+        }
+        const snapshot = editableSnapshot(base, body);
         const contact = cleanContact(body);
         const id = crypto.randomUUID(), seed = nonce();
         const {data, error} = await db.from(table).insert({id, ...contact, template_id:snapshot.id, snapshot,
