@@ -120,10 +120,11 @@ const showPin = (code) => {
 
 const pinRequired = (data) => ["CLIENT_PIN_SETUP", "CLIENT_PIN_REQUIRED"].includes(data.code);
 
-const setTranslationStatus = (message = "") => {
+const setTranslationStatus = (message = "", retry = false) => {
   const status = $("#client-hub-translation-status");
   status.textContent = message;
   status.hidden = !message;
+  $("#client-hub-translation-retry").hidden = !retry;
 };
 
 const requestTranslation = async (texts, publicUi) => {
@@ -180,7 +181,7 @@ const translateHub = async () => {
   const pinScreen = !$("#client-pin-form").hidden;
   const roots = pinScreen ? [$("#conversation-title"), $("#client-pin-form")] : [$(".conversation-header span"), $(".conversation-intro"), $(".conversation-panel-heading"),
     $("#conversation-summary"), $("#client-hub-controls"), $("#client-hub-tabs"), $("#message-empty"), $("#message-form"),
-    $("#message-list"), $("#client-inquiry"), $("footer")];
+    $("#message-list"), $("#client-inquiry"), $("#client-hub-translation-retry"), $("footer")];
   const nodes = collectTranslatableText(roots).filter((node) => !pinScreen || !node.parentElement?.closest("#client-pin-status"));
   for (const node of nodes) {
     if (!sourceText.has(node)) sourceText.set(node, node.textContent);
@@ -210,20 +211,60 @@ const translateHub = async () => {
       const translated = new Map();
       for (const { node, textContent } of segments) translated.set(node, (translated.get(node) || "") + (translationCache.get(`${activeLanguage}\0${textContent}`) || textContent));
       for (const [node, value] of translated) {
-        if (node === null) setTranslationStatus(complete ? value : "Some text could not be translated. Please try this language again.");
+        if (node === null) setTranslationStatus(complete ? value : "Some text could not be translated. Please retry.", !complete);
         else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) node.placeholder = value;
         else node.textContent = value;
       }
     }
   } catch (error) {
-    if (version === translationVersion) setTranslationStatus(error instanceof Error ? error.message : "Translation is unavailable. Please try again.");
+    if (version === translationVersion) setTranslationStatus(error instanceof Error ? error.message : "Translation is unavailable. Please try again.", true);
   }
 };
+
+$("#client-hub-translation-retry").addEventListener("click", () => { void translateHub(); });
+
+const updateLanguageScroll = () => {
+  const list = $("#client-hub-language-options");
+  const track = $(".client-hub-language-scroll-track");
+  const thumb = $("#client-hub-language-scroll-thumb");
+  const range = Math.max(0, list.scrollHeight - list.clientHeight);
+  const trackHeight = track.clientHeight;
+  const thumbHeight = range ? Math.max(28, Math.round(trackHeight * list.clientHeight / list.scrollHeight)) : trackHeight;
+  thumb.style.height = `${thumbHeight}px`;
+  thumb.style.setProperty("--scroll-y", `${range ? Math.round((trackHeight - thumbHeight) * list.scrollTop / range) : 0}px`);
+};
+$("#client-hub-language-options").addEventListener("scroll", updateLanguageScroll, { passive: true });
+$("#client-hub-language").addEventListener("toggle", updateLanguageScroll);
+window.addEventListener("resize", updateLanguageScroll);
+const languageScrollTrack = $(".client-hub-language-scroll-track");
+languageScrollTrack.addEventListener("pointerdown", (event) => {
+  const list = $("#client-hub-language-options");
+  const thumb = $("#client-hub-language-scroll-thumb");
+  const thumbOffset = event.target === thumb ? event.clientY - thumb.getBoundingClientRect().top : thumb.clientHeight / 2;
+  const move = (clientY) => {
+    const usable = languageScrollTrack.clientHeight - thumb.clientHeight;
+    if (usable <= 0) return;
+    const top = Math.max(0, Math.min(usable, clientY - languageScrollTrack.getBoundingClientRect().top - thumbOffset));
+    list.scrollTop = (list.scrollHeight - list.clientHeight) * top / usable;
+  };
+  move(event.clientY);
+  languageScrollTrack.setPointerCapture(event.pointerId);
+  const drag = (moveEvent) => move(moveEvent.clientY);
+  const stop = () => {
+    languageScrollTrack.removeEventListener("pointermove", drag);
+    languageScrollTrack.removeEventListener("pointerup", stop);
+    languageScrollTrack.removeEventListener("pointercancel", stop);
+  };
+  languageScrollTrack.addEventListener("pointermove", drag);
+  languageScrollTrack.addEventListener("pointerup", stop);
+  languageScrollTrack.addEventListener("pointercancel", stop);
+});
 
 const renderLanguageOptions = () => {
   const query = $("#client-hub-language-search").value.trim().toLocaleLowerCase();
   const list = $("#client-hub-language-options");
   list.replaceChildren();
+  list.scrollTop = 0;
   for (const [code, label, native] of clientHubLanguages) {
     if (!`${label} ${native}`.toLocaleLowerCase().includes(query)) continue;
     const button = document.createElement("button");
@@ -246,6 +287,7 @@ const renderLanguageOptions = () => {
     list.append(button);
   }
   if (!list.childElementCount) list.textContent = "No languages found.";
+  requestAnimationFrame(updateLanguageScroll);
 };
 
 $("#client-hub-language-search").addEventListener("input", renderLanguageOptions);
