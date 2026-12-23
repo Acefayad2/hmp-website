@@ -117,6 +117,9 @@
   body.printing-agreement > * { display:none!important; }
   body.printing-agreement > #agreement-print { display:block!important; color:#222; background:white; font:11pt/1.5 Georgia,serif; }
   body.printing-agreement #agreement-print, body.printing-agreement #agreement-print * { visibility:visible!important; }
+  #agreement-print .agreement-print-brand { display:flex; align-items:center; gap:20px; padding-bottom:14px; border-bottom:1px solid #b99178; margin-bottom:24px; break-inside:avoid; }
+  #agreement-print .agreement-print-brand img { display:block; width:135px; height:auto; }
+  #agreement-print .agreement-print-brand span { font-size:11pt; letter-spacing:.08em; text-transform:uppercase; }
   #agreement-print h1 { font-size:20pt; }
   #agreement-print h2 { font-size:16pt; }
   #agreement-print .agreement-panel { border:0; padding:0; }
