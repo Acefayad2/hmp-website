@@ -68,3 +68,26 @@ test("client initials on each Word template page are included in the signing for
   await page.getByRole("textbox",{name:"Page 2 initials"}).fill("AK");
   expect(await page.evaluate(()=>Object.fromEntries(new FormData(document.querySelector("#client-agreement-form"))))).toEqual({docFieldPageInitial1:"AK",docFieldPageInitial2:"AK"});
 });
+
+test("Admin combines saved documents into one packet",async({page})=>{
+  const templates=[1,2].map(number=>({id:`00000000-0000-4000-8000-00000000000${number}`,title:`Form ${number}`,snapshot:{
+    title:`Form ${number}`,pages:[`Form ${number}: {{docFieldValue1}}`],pageFormatting:[[]],
+    adminFields:[{id:"docFieldValue1",label:`HMP detail ${number}`,type:"text",required:true}],clientFields:[],
+  },updated_at:"2026-12-18T12:00:00Z"}));
+  await page.route("**/api/hmp-document-templates",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({templates})}));
+  await page.goto("/agreement.html");
+  await page.setContent('<button id="create-document-template-button">Create document template</button><button id="create-document-packet-button">Create document packet</button><div id="document-template-list"></div>');
+  await page.evaluate(async()=>{const module=await import("/src/document-creation-center.js");module.mountDocumentCreationCenter(()=>{});await module.loadDocumentTemplates();});
+  await page.getByRole("button",{name:"Create document packet"}).click();
+  const packet=page.locator("#document-packet-dialog");
+  await packet.getByRole("checkbox",{name:"Form 1"}).check();
+  await packet.getByRole("checkbox",{name:"Form 2"}).check();
+  await packet.locator('[name="packetTitle"]').fill("Combined event packet");
+  await packet.getByRole("button",{name:"Move Form 2 up"}).click();
+  await packet.getByRole("button",{name:"Open packet in editor"}).click();
+  const editor=page.locator("#document-creation-dialog");
+  await expect(editor).toBeVisible();
+  await expect(editor.locator("[data-agreement-editor]")).toHaveCount(2);
+  expect(await editor.locator('[data-agreement-editor="0"]').innerText()).toContain("Form 2");
+  await expect(editor.locator("[data-field-label]")).toHaveCount(2);
+});
