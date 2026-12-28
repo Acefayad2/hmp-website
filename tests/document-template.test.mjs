@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateDocumentTemplate,templateSnapshot} from "../document-template.mjs";
+import {combineDocumentTemplates,validateDocumentTemplate,templateSnapshot} from "../document-template.mjs";
 import {termsHTML} from "../agreement-ui.mjs";
 import {editableSnapshot} from "../netlify/functions/_agreement-forms.mts";
 import {validateAnswers} from "../agreement-schema.mjs";
@@ -35,4 +35,18 @@ test("each template page requires initials and keeps them on the signed copy",()
   const signed = termsHTML(template,{}, {docFieldPageInitial1:"TC",docFieldPageInitial2:"TC"});
   assert.match(signed,/Page 1 initials: <strong>TC<\/strong>/);
   assert.match(signed,/Page 2 initials: <strong>TC<\/strong>/);
+});
+
+test("a packet combines saved templates without mixing fields or signatures",() => {
+  const first = input();
+  const second = {...input(),title:"Second form",pages:["Second form: {{docFieldValue1}}"],pageFormatting:[[]],clientFields:[]};
+  const packet = combineDocumentTemplates([first,second],"Event packet");
+  assert.equal(packet.pages.length,2);
+  assert.equal(new Set([...packet.adminFields,...packet.clientFields].map(field => field.id)).size,3);
+  assert.notEqual(packet.adminFields[0].id,packet.adminFields[1].id);
+  const snapshot = templateSnapshot(packet,"11111111-1111-4111-8111-111111111111");
+  assert.equal(snapshot.clientFields.filter(field => field.id.startsWith("docFieldPageInitial")).length,2);
+  assert.match(termsHTML(snapshot,{[packet.adminFields[0].id]:"Seating",[packet.adminFields[1].id]:"Lighting"},{}),/Seating/);
+  assert.match(termsHTML(snapshot,{[packet.adminFields[0].id]:"Seating",[packet.adminFields[1].id]:"Lighting"},{}),/Lighting/);
+  assert.throws(()=>combineDocumentTemplates([first],"Event packet"),/at least two/);
 });

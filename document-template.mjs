@@ -1,4 +1,4 @@
-import {validatePageFormatting} from "./agreement-formatting.mjs";
+import {replaceFormattedPage,validatePageFormatting} from "./agreement-formatting.mjs";
 
 const allowedTypes = new Set(["text", "textarea", "email", "tel", "date", "time", "number", "money"]);
 export const documentField = field => {
@@ -38,4 +38,27 @@ export function templateSnapshot(input, id) {
   const pageInitialFields = value.pages.map((_,index) => ({id:`docFieldPageInitial${index+1}`,label:`Page ${index+1} initials`,type:"text",required:true}));
   return {id:"general-agreement",templateId:id,title:value.title,version:new Date().toISOString(),sourceFile:value.sourceFile || "HMP Document Creation Center",sourceSha256:value.sourceSha256 || null,pages:value.pages,pageFormatting:value.pageFormatting,
     adminFields:value.adminFields,clientFields:[{id:"clientName",label:"Signer full name",type:"text",required:true},{id:"email",label:"Email address",type:"email",required:true},...value.clientFields,...pageInitialFields],clientEntersSignerName:true,requiresPageInitials:true};
+}
+
+export function combineDocumentTemplates(inputs, title) {
+  if (!Array.isArray(inputs) || inputs.length < 2) throw new Error("Choose at least two saved templates for a packet.");
+  const combined = {title,pages:[],pageFormatting:[],adminFields:[],clientFields:[]};
+  let fieldNumber = 0;
+  for (const input of inputs) {
+    const template = validateDocumentTemplate(input);
+    const ids = new Map();
+    for (const [key,target] of [["adminFields",combined.adminFields],["clientFields",combined.clientFields]]) {
+      for (const field of template[key]) {
+        const id = `docFieldValue${++fieldNumber}`;
+        ids.set(field.id,id);
+        target.push({...field,id});
+      }
+    }
+    template.pages.forEach((page,index) => {
+      const replaced = replaceFormattedPage(page,template.pageFormatting[index],id => `{{${ids.get(id) || id}}}`);
+      combined.pages.push(replaced.text);
+      combined.pageFormatting.push(replaced.formatting);
+    });
+  }
+  return validateDocumentTemplate(combined);
 }

@@ -1,6 +1,6 @@
 import {agreementRequest,escape} from "../agreement-ui.mjs";
 import {agreementEditorHTML,mountAgreementEditors,readAgreementEditor} from "./agreement-text-editor.js";
-import {validateDocumentTemplate} from "../document-template.mjs";
+import {combineDocumentTemplates,validateDocumentTemplate} from "../document-template.mjs";
 
 const endpoint = "/api/hmp-document-templates";
 const list = document.querySelector("#document-template-list");
@@ -9,6 +9,11 @@ dialog.className = "agreement-dialog";
 dialog.id = "document-creation-dialog";
 dialog.setAttribute("aria-labelledby","document-creation-heading");
 document.body.append(dialog);
+const packetDialog = document.createElement("dialog");
+packetDialog.className = "agreement-dialog";
+packetDialog.id = "document-packet-dialog";
+packetDialog.setAttribute("aria-labelledby","document-packet-heading");
+document.body.append(packetDialog);
 let templates = [], current = null, busy = false, dirty = false, onUse;
 let activeEditor = null;
 const empty = () => ({title:"Untitled document",pages:["Document title\n\nWrite your terms here."],pageFormatting:[[]],adminFields:[],clientFields:[]});
@@ -117,9 +122,34 @@ export async function loadDocumentTemplates() {
     list.innerHTML = templates.length ? templates.map(template => `<div class="document-template-item"><strong>${escape(template.title)}</strong><div><button type="button" class="agreement-button secondary" data-edit-template="${escape(template.id)}">Edit template</button><button type="button" class="agreement-button" data-use-template="${escape(template.id)}">Create client agreement</button></div></div>`).join("") : "<p>No reusable documents yet. Create one from scratch above.</p>";
   } catch(error) {list.textContent=`Document templates could not load: ${error.message}`;}
 }
+function openPacketBuilder() {
+  packetDialog.innerHTML = `<header><div><p>HMP ADMIN</p><h2 id="document-packet-heading">Create document packet</h2></div><button class="agreement-button secondary" type="button" id="packet-close">Close</button></header>
+    <p>Choose at least two saved templates. The client completes all required fields, initials each page, and signs once at the end. Move templates to set the page order.</p>
+    <form id="document-packet-form"><label class="agreement-field">Packet title<input name="packetTitle" maxlength="200" required placeholder="Event agreement packet"></label>
+    <div id="document-packet-choices">${templates.map(template => `<div class="document-field-row" data-packet-row="${escape(template.id)}"><label class="agreement-checkbox"><input type="checkbox" value="${escape(template.id)}"><span>${escape(template.title)}</span></label><div class="agreement-actions"><button type="button" class="agreement-button secondary" data-packet-move="up" aria-label="Move ${escape(template.title)} up">↑</button><button type="button" class="agreement-button secondary" data-packet-move="down" aria-label="Move ${escape(template.title)} down">↓</button></div></div>`).join("")}</div>
+    <div class="agreement-actions"><button class="agreement-button" type="submit">Open packet in editor</button></div><p id="document-packet-status" class="agreement-status" role="status"></p></form>`;
+  packetDialog.querySelector("#packet-close").onclick = () => packetDialog.close();
+  packetDialog.querySelectorAll("[data-packet-move]").forEach(button => button.onclick = () => {
+    const row = button.closest("[data-packet-row]");
+    if (button.dataset.packetMove === "up" && row.previousElementSibling) row.previousElementSibling.before(row);
+    if (button.dataset.packetMove === "down" && row.nextElementSibling) row.nextElementSibling.after(row);
+  });
+  packetDialog.querySelector("#document-packet-form").onsubmit = event => {
+    event.preventDefault();
+    try {
+      const selected = [...packetDialog.querySelectorAll("[data-packet-row]")].filter(row => row.querySelector("input[type=checkbox]").checked)
+        .map(row => templates.find(template => template.id === row.dataset.packetRow)?.snapshot);
+      const snapshot = combineDocumentTemplates(selected,packetDialog.querySelector('[name="packetTitle"]').value);
+      packetDialog.close();current={snapshot};dirty=true;render();dialog.showModal();
+      dialog.querySelector("#document-status").textContent="Packet ready to review. Save it as a reusable template before creating a client agreement.";
+    } catch(error) {packetDialog.querySelector("#document-packet-status").textContent=error.message;}
+  };
+  packetDialog.showModal();
+}
 export function mountDocumentCreationCenter(use) {
   onUse = use;
   document.querySelector("#create-document-template-button")?.addEventListener("click",() => {current={snapshot:empty()};dirty=false;render();dialog.showModal();});
+  document.querySelector("#create-document-packet-button")?.addEventListener("click",async () => {if (!templates.length) await loadDocumentTemplates();openPacketBuilder();});
   const importButton = document.querySelector("#import-word-template-button");
   const importFile = document.querySelector("#import-word-template-file");
   const importStatus = document.querySelector("#document-import-status");
