@@ -308,7 +308,7 @@
             <button type="button" id="invoices-tab" role="tab" data-document-view="invoices" aria-controls="invoice-workspace" aria-selected="false" tabindex="-1">Invoices</button>
             <button type="button" id="receipts-tab" role="tab" data-document-view="receipts" aria-controls="receipts-workspace" aria-selected="false" tabindex="-1">Receipts</button>
             <button type="button" id="forms-tab" role="tab" data-document-view="forms" aria-controls="forms-workspace" aria-selected="false" tabindex="-1">Forms</button>
-            <button type="button" id="templates-tab" role="tab" data-document-view="templates" aria-controls="templates-workspace" aria-selected="false" tabindex="-1">Templates</button>
+            <button type="button" id="templates-tab" role="tab" data-document-view="templates" aria-controls="templates-workspace" aria-selected="false" tabindex="-1">Word Docs &amp; Templates</button>
             <button type="button" id="drafts-tab" role="tab" data-document-view="drafts" aria-controls="drafts-workspace" aria-selected="false" tabindex="-1">Drafts</button>
           </div>
 
@@ -455,9 +455,12 @@
           <section class="invoice-workspace" id="templates-workspace" role="tabpanel" aria-labelledby="templates-tab" tabindex="0" hidden>
             <section class="agreement-panel" aria-labelledby="document-center-heading">
               <div class="workspace-section-header agreement-workspace-header">
-                <div><p class="kicker">Reusable documents</p><h2 id="document-center-heading">Document creation center</h2><p>Write documents from scratch, add HMP and client fields, then turn a saved template into a private agreement for each client.</p></div>
-                <button class="primary-button workspace-create-button" id="create-document-template-button" type="button">Create document template</button>
+                <div><p class="kicker">Reusable documents</p><h2 id="document-center-heading">Word Docs &amp; Templates</h2><p>Write a document from scratch or import a Word template. Edit the wording, assign fields to HMP or the client, then create a private agreement for signing.</p></div>
+                <div class="agreement-actions"><button class="secondary-button workspace-create-button" id="import-word-template-button" type="button">Import Word template</button><button class="primary-button workspace-create-button" id="create-document-template-button" type="button">Create document template</button></div>
               </div>
+              <input id="import-word-template-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+              <p>Import .docx files up to 4 MB. Review the imported layout and fields before saving or sending.</p>
+              <p id="document-import-status" class="form-message" role="status"></p>
               <div id="document-template-list" aria-live="polite"></div>
             </section>
             <section class="agreement-templates" aria-labelledby="agreement-templates-heading">
