@@ -14,7 +14,7 @@ let activeEditor = null;
 const empty = () => ({title:"Untitled document",pages:["Document title\n\nWrite your terms here."],pageFormatting:[[]],adminFields:[],clientFields:[]});
 
 function fieldsMarkup(fields, owner) {
-  return fields.map(field => `<div class="document-field-row"><span><strong>${escape(field.label)}</strong><small>${escape(field.type)} · ${field.required ? "Required" : "Optional"} · {{${escape(field.id)}}}</small></span><button type="button" class="agreement-button secondary" data-remove-field="${escape(field.id)}" data-owner="${owner}">Remove</button></div>`).join("") || "<p>No fields yet.</p>";
+  return fields.map(field => `<div class="document-field-row"><label class="agreement-field">Field label<input data-field-label="${escape(field.id)}" data-owner="${owner}" maxlength="120" value="${escape(field.label)}"></label><label class="agreement-field">Field type<select data-field-type="${escape(field.id)}" data-owner="${owner}">${[["text","Short text"],["textarea","Long text"],["email","Email"],["tel","Phone"],["date","Date"],["time","Time"],["number","Number"],["money","Amount"]].map(([type,label]) => `<option value="${type}" ${field.type === type ? "selected" : ""}>${label}</option>`).join("")}</select></label><small>${field.required ? "Required" : "Optional"} · {{${escape(field.id)}}}</small><div class="agreement-actions"><button type="button" class="agreement-button secondary" data-toggle-required="${escape(field.id)}" data-owner="${owner}">${field.required ? "Make optional" : "Make required"}</button><button type="button" class="agreement-button secondary" data-move-field="${escape(field.id)}" data-owner="${owner}">Assign to ${owner === "admin" ? "client" : "HMP"}</button><button type="button" class="agreement-button secondary" data-remove-field="${escape(field.id)}" data-owner="${owner}">Remove</button></div></div>`).join("") || "<p>No fields yet.</p>";
 }
 function saveEditorState() {
   if (!current) return;
@@ -25,8 +25,9 @@ function saveEditorState() {
 }
 function render() {
   const value = current.snapshot;
-  dialog.innerHTML = `<header><div><p>HMP ADMIN</p><h2 id="document-creation-heading">Document creation center</h2></div><button class="agreement-button secondary" type="button" id="document-close">Close</button></header>
+  dialog.innerHTML = `<header><div><p>HMP ADMIN</p><h2 id="document-creation-heading">Word Docs &amp; Templates</h2></div><button class="agreement-button secondary" type="button" id="document-close">Close</button></header>
     <p>Create reusable wording and add fields for HMP or the client. Each client receives a separate agreement copy to complete and sign.</p>
+    ${value.sourceFile ? `<p>Imported from ${escape(value.sourceFile)}. Review the wording and fields before saving.</p>` : ""}
     <label class="agreement-field">Template name<input name="documentTitle" maxlength="200" required value="${escape(value.title)}"></label>
     <section class="agreement-panel"><h3>Fill-in fields</h3><p>Add a field, then insert its tag where its value should appear in the document. The signer name and email fields are always included on the client form.</p>
       <h4>HMP fills before sending</h4><div id="document-admin-fields">${fieldsMarkup(value.adminFields,"admin")}</div>
@@ -64,6 +65,26 @@ function render() {
     value[key] = value[key].filter(field => field.id !== id);
     dirty = true; render();
   });
+  dialog.querySelectorAll("[data-field-label], [data-field-type]").forEach(input => input.addEventListener("input",() => {
+    const key = input.dataset.owner === "client" ? "clientFields" : "adminFields";
+    const field = value[key].find(item => item.id === (input.dataset.fieldLabel || input.dataset.fieldType));
+    if (field) {field[input.dataset.fieldLabel ? "label" : "type"] = input.value;dirty = true;}
+  }));
+  dialog.querySelectorAll("[data-move-field]").forEach(button => button.onclick = () => {
+    saveEditorState();
+    const from = button.dataset.owner === "client" ? "clientFields" : "adminFields";
+    const to = from === "clientFields" ? "adminFields" : "clientFields";
+    const field = value[from].find(item => item.id === button.dataset.moveField);
+    value[from] = value[from].filter(item => item.id !== button.dataset.moveField);
+    value[to].push(field);
+    dirty = true; render();
+  });
+  dialog.querySelectorAll("[data-toggle-required]").forEach(button => button.onclick = () => {
+    saveEditorState();
+    const key = button.dataset.owner === "client" ? "clientFields" : "adminFields";
+    value[key].find(item => item.id === button.dataset.toggleRequired).required = !value[key].find(item => item.id === button.dataset.toggleRequired).required;
+    dirty = true; render();
+  });
   dialog.querySelector("#document-token-buttons").addEventListener("pointerdown",event => {if (event.target.closest("[data-insert-field]")) event.preventDefault();});
   dialog.querySelectorAll("[data-insert-field]").forEach(button => button.onclick = () => {
     const editor = activeEditor?.isConnected ? activeEditor : dialog.querySelector("[data-agreement-editor]");
@@ -99,6 +120,25 @@ export async function loadDocumentTemplates() {
 export function mountDocumentCreationCenter(use) {
   onUse = use;
   document.querySelector("#create-document-template-button")?.addEventListener("click",() => {current={snapshot:empty()};dirty=false;render();dialog.showModal();});
+  const importButton = document.querySelector("#import-word-template-button");
+  const importFile = document.querySelector("#import-word-template-file");
+  const importStatus = document.querySelector("#document-import-status");
+  importButton?.addEventListener("click",() => importFile.click());
+  importFile?.addEventListener("change",async () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    importFile.value = "";
+    if (!/\.docx$/i.test(file.name) || file.size > 4_000_000) {importStatus.textContent="Choose a .docx Word document under 4 MB.";return;}
+    importButton.disabled = true;importStatus.textContent="Importing Word template…";
+    try {
+      const form = new FormData();form.set("file",file);
+      const {snapshot} = await agreementRequest("/api/hmp-import-word-template",{method:"POST",body:form});
+      current={snapshot};dirty=true;render();dialog.showModal();
+      dialog.querySelector("#document-status").textContent="Word document imported. Review the wording and field assignments, then save the reusable template.";
+      importStatus.textContent="Word document imported into the editor.";
+    } catch(error) {importStatus.textContent=error.message;}
+    finally {importButton.disabled=false;}
+  });
   list?.addEventListener("click",event => {
     const button = event.target.closest("[data-edit-template], [data-use-template]");
     if (!button) return;

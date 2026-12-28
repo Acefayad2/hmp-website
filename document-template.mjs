@@ -11,6 +11,10 @@ export const documentField = field => {
 export function validateDocumentTemplate(input) {
   const title = typeof input?.title === "string" ? input.title.trim() : "";
   if (!title || title.length > 200) throw new Error("Enter a document title (up to 200 characters).");
+  const sourceFile = typeof input.sourceFile === "string" ? input.sourceFile.trim() : "";
+  if (sourceFile.length > 255) throw new Error("The source file name is too long.");
+  const sourceSha256 = input.sourceSha256 || null;
+  if (sourceSha256 !== null && (typeof sourceSha256 !== "string" || !/^[0-9a-f]{64}$/.test(sourceSha256))) throw new Error("Invalid source file fingerprint.");
   if (!Array.isArray(input.pages) || !input.pages.length || input.pages.length > 9 ||
     input.pages.some(page => typeof page !== "string" || !page.trim() || page.length > 15000) ||
     input.pages.join("").length > 85000) throw new Error("Enter up to nine nonempty document sections (15,000 characters each).");
@@ -25,11 +29,12 @@ export function validateDocumentTemplate(input) {
   for (const page of input.pages) for (const match of page.matchAll(/\{\{([^{}]+)\}\}/g)) {
     if (!known.has(match[1])) throw new Error(`Unknown document field: ${match[1]}.`);
   }
-  return {title,pages:input.pages,pageFormatting,adminFields,clientFields};
+  return {title,pages:input.pages,pageFormatting,adminFields,clientFields,
+    ...(sourceFile ? {sourceFile,sourceSha256} : {})};
 }
 
 export function templateSnapshot(input, id) {
   const value = validateDocumentTemplate(input);
-  return {id:"general-agreement",templateId:id,title:value.title,version:new Date().toISOString(),sourceFile:"HMP Document Creation Center",sourceSha256:null,pages:value.pages,pageFormatting:value.pageFormatting,
+  return {id:"general-agreement",templateId:id,title:value.title,version:new Date().toISOString(),sourceFile:value.sourceFile || "HMP Document Creation Center",sourceSha256:value.sourceSha256 || null,pages:value.pages,pageFormatting:value.pageFormatting,
     adminFields:value.adminFields,clientFields:[{id:"clientName",label:"Signer full name",type:"text",required:true},{id:"email",label:"Email address",type:"email",required:true},...value.clientFields],clientEntersSignerName:true};
 }
