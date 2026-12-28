@@ -54,3 +54,17 @@ test("Admin imports a Word template and assigns its field to the client",async({
   await dialog.getByRole("button",{name:"Create client agreement"}).click();
   expect(await page.evaluate(()=>window.selectedTemplate.snapshot.clientFields[0])).toMatchObject({label:"Event service",type:"textarea",required:true});
 });
+
+test("client initials on each Word template page are included in the signing form",async({page})=>{
+  await page.goto("/agreement.html");
+  await page.setContent('<div id="terms"></div><form id="client-agreement-form"></form>');
+  await page.evaluate(async()=>{
+    const {termsHTML}=await import("/agreement-ui.mjs");
+    const snapshot={pages:["First page","Second page"],pageFormatting:[[],[]],requiresPageInitials:true,
+      clientFields:[{id:"docFieldPageInitial1",label:"Page 1 initials",type:"text",required:true},{id:"docFieldPageInitial2",label:"Page 2 initials",type:"text",required:true}]};
+    document.querySelector("#terms").innerHTML=termsHTML(snapshot,{}, {}, {initialsFormId:"client-agreement-form"});
+  });
+  await page.getByRole("textbox",{name:"Page 1 initials"}).fill("AK");
+  await page.getByRole("textbox",{name:"Page 2 initials"}).fill("AK");
+  expect(await page.evaluate(()=>Object.fromEntries(new FormData(document.querySelector("#client-agreement-form"))))).toEqual({docFieldPageInitial1:"AK",docFieldPageInitial2:"AK"});
+});

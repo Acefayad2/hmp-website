@@ -35,6 +35,7 @@ export function validateDocumentTemplate(input) {
 
 export function templateSnapshot(input, id) {
   const value = validateDocumentTemplate(input);
+  const pageInitialFields = value.pages.map((_,index) => ({id:`docFieldPageInitial${index+1}`,label:`Page ${index+1} initials`,type:"text",required:true}));
   return {id:"general-agreement",templateId:id,title:value.title,version:new Date().toISOString(),sourceFile:value.sourceFile || "HMP Document Creation Center",sourceSha256:value.sourceSha256 || null,pages:value.pages,pageFormatting:value.pageFormatting,
-    adminFields:value.adminFields,clientFields:[{id:"clientName",label:"Signer full name",type:"text",required:true},{id:"email",label:"Email address",type:"email",required:true},...value.clientFields],clientEntersSignerName:true};
+    adminFields:value.adminFields,clientFields:[{id:"clientName",label:"Signer full name",type:"text",required:true},{id:"email",label:"Email address",type:"email",required:true},...value.clientFields,...pageInitialFields],clientEntersSignerName:true,requiresPageInitials:true};
 }

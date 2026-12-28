@@ -34,7 +34,7 @@ export function showFormIssues(form, issues) {
   }
   const list = document.createElement("ul");
   issues.forEach(issue => {
-    const input = [...form.querySelectorAll("input,textarea,select,[data-agreement-editor]")].find(input =>
+    const input = [...form.elements,...form.querySelectorAll("[data-agreement-editor]")].find(input =>
       Number.isInteger(issue.pageIndex) ? (input.dataset.agreementPage ?? input.dataset.agreementEditor) === String(issue.pageIndex) :
         (issue.id && input.id === issue.id) || (issue.field && input.name === issue.field));
     const item = document.createElement("li");
@@ -93,16 +93,23 @@ export function answersHTML(fields, values = {}, formatting = {}) {
     return `<div><dt>${escape(field.label)}</dt><dd>${field.type === "textarea" && formatting[field.id] ? richTextHTML(formatted,formatting[field.id]) : escape(formatted)}</dd></div>`;
   }).join("")}</dl>`;
 }
-export const termsHTML = (snapshot, adminAnswers = {}, clientAnswers = {}) => snapshot.pages.map((page, i) => {
+export const termsHTML = (snapshot, adminAnswers = {}, clientAnswers = {}, options = {}) => snapshot.pages.map((page, i) => {
   let text = page, formatting = snapshot.pageFormatting?.[i];
   if (snapshot.templateId) {
     const fields = new Map([...snapshot.adminFields,...snapshot.clientFields].map(field => [field.id,field]));
     const rendered = replaceFormattedPage(text,formatting || [],id => String(adminAnswers[id] || clientAnswers[id] || `[${fields.get(id)?.label || id}]`));
     text = rendered.text; formatting = rendered.formatting;
   }
-  return `<section class="agreement-terms-page"><h3>Agreement text · ${i + 1} / ${snapshot.pages.length}</h3><div>${formatting ? formattedPageHTML(text,formatting) : escape(text)}</div></section>`;
+  const initials = snapshot.requiresPageInitials ? snapshot.clientFields.find(field => field.id === `docFieldPageInitial${i+1}`) : null;
+  const initialsValue = initials && clientAnswers[initials.id];
+  const initialsHTML = !initials ? "" : initialsValue
+    ? `<p class="agreement-page-initials">Page ${i+1} initials: <strong>${escape(initialsValue)}</strong></p>`
+    : options.initialsFormId
+      ? `<label class="agreement-field agreement-page-initials">Page ${i+1} initials *<input name="${escape(initials.id)}" form="${escape(options.initialsFormId)}" type="text" autocomplete="off" maxlength="12" required aria-label="Page ${i+1} initials"></label>`
+      : `<p class="agreement-page-initials">Page ${i+1} initials: Pending</p>`;
+  return `<section class="agreement-terms-page"><h3>Agreement text · ${i + 1} / ${snapshot.pages.length}</h3><div>${formatting ? formattedPageHTML(text,formatting) : escape(text)}</div>${initialsHTML}</section>`;
 }).join("");
-export const completionHTML = agreement => `<section class="agreement-panel"><h2>Completed client details</h2>${answersHTML(agreement.snapshot.clientFields, agreement.clientAnswers)}<h3>${agreement.snapshot.signatureMode === "on-site-three-signatures" ? "HMP attendant electronic signature" : "Electronic signature"}</h3><p class="agreement-signature">${escape(agreement.signature?.name)}</p><p>${escape(agreement.signature?.consent)}</p>${drawingsHTML(agreement.signature)}<p>Signed: ${escape(agreement.completedAt)}${agreement.adminAnswers.hmpSignedAt ? `<br>HMP signed: ${escape(agreement.adminAnswers.hmpSignedAt)}` : ""}</p><p class="agreement-fingerprint">Record ID: ${escape(agreement.id)}<br>SHA-256 record fingerprint: ${escape(agreement.recordHash)}</p></section>`;
+export const completionHTML = agreement => `<section class="agreement-panel"><h2>Completed client details</h2>${answersHTML(agreement.snapshot.clientFields.filter(field => !/^docFieldPageInitial\d+$/.test(field.id)), agreement.clientAnswers)}<h3>${agreement.snapshot.signatureMode === "on-site-three-signatures" ? "HMP attendant electronic signature" : "Electronic signature"}</h3><p class="agreement-signature">${escape(agreement.signature?.name)}</p><p>${escape(agreement.signature?.consent)}</p>${drawingsHTML(agreement.signature)}<p>Signed: ${escape(agreement.completedAt)}${agreement.adminAnswers.hmpSignedAt ? `<br>HMP signed: ${escape(agreement.adminAnswers.hmpSignedAt)}` : ""}</p><p class="agreement-fingerprint">Record ID: ${escape(agreement.id)}<br>SHA-256 record fingerprint: ${escape(agreement.recordHash)}</p></section>`;
 export function printAgreement(agreement) {
   document.querySelector("#agreement-print")?.remove();
   const section = document.createElement("section");
