@@ -154,6 +154,8 @@ test("the private link translates fixed sign-in labels before PIN verification b
   });
   assert.equal((await handler(request(["Welcome back"]))).status,200);
   assert.equal(calls,1);
+  assert.equal((await handler(request(["Some text could not be translated. Please retry."]))).status,200);
+  assert.equal(calls,2);
   assert.equal((await handler(request(["Translate this private message"]))).status,400);
-  assert.equal(calls,1);
+  assert.equal(calls,2);
 });

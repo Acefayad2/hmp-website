@@ -21,6 +21,7 @@ const publicSignInText = new Set([
   "Enter your 6-digit PIN to view your messages and contact HMP.",
   "Choose a 6-digit PIN to protect this portal. Use your private link and PIN whenever you sign in.",
   "Forgot your PIN? Only the HMP team can reset it. Contact", ".",
+  "Some text could not be translated. Please retry.",
 ]);
 const invariantPattern = () => /https?:\/\/\S+|\{[A-Za-z][A-Za-z0-9_]*\}|\b[A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9]{2,8}\b|\$[\d,.]+|\b\d{1,2}:\d{2}\s?(?:am|pm)?\b|\b\d+(?:[.,/]\d+)*(?:%|am|pm)?\b/gi;
 const protectedValues = (value: string) => value.match(invariantPattern()) || [];

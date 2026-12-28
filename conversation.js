@@ -37,6 +37,7 @@ const sourceText = new WeakMap();
 const sourcePlaceholders = new WeakMap();
 const translationCache = new Map();
 const referenceStatus = "Translated reference view. Signed and issued originals remain unchanged; use English to view the original.";
+const translationFailureStatus = "Some text could not be translated. Please retry.";
 const linkedSection = new URLSearchParams(location.hash.slice(1)).get("section");
 if (["proposals","invoices","contracts","forms","receipts"].includes(linkedSection)) activeHubSection = linkedSection;
 
@@ -145,27 +146,17 @@ const requestTranslation = async (texts, publicUi) => {
   return data.translations;
 };
 
-const untranslatedSentence = (original, translated) => original === translated && original.length > 10 &&
-  (original.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 2;
-
 const translateBatch = async (texts, publicUi, version, depth = 0) => {
   if (!texts.length || version !== translationVersion) return true;
   try {
     const translations = await requestTranslation(texts, publicUi);
     if (!translations || version !== translationVersion) return false;
-    const unchanged = [];
     texts.forEach((value, index) => {
-      if (untranslatedSentence(value, translations[index])) unchanged.push(value);
-      else translationCache.set(`${activeLanguage}\0${value}`, translations[index]);
+      // Names, brand wording, and document identifiers may correctly stay unchanged.
+      translationCache.set(`${activeLanguage}\0${value}`, translations[index]);
     });
     while (translationCache.size > 800) translationCache.delete(translationCache.keys().next().value);
-    if (!unchanged.length) return true;
-    if (depth || unchanged.length > 6) return false;
-    let complete = true;
-    for (const value of unchanged) {
-      if (!await translateBatch([value], publicUi, version, depth + 1)) complete = false;
-    }
-    return complete;
+    return true;
   } catch (error) {
     // A single difficult phrase should not leave the entire Client Hub untranslated.
     if (error.status !== 502 || texts.length < 2 || depth >= 3 || version !== translationVersion) return false;
@@ -198,6 +189,8 @@ const translateHub = async () => {
   setTranslationStatus("Translating this hub and its document viewing copies…");
   try {
     const segments = nodes.flatMap((node) => splitTranslationText(sourceText.get(node)).map((text) => ({ node, textContent: text })));
+    const failureStatusNode = {};
+    segments.unshift({ node: failureStatusNode, textContent: translationFailureStatus });
     for (const input of placeholders) segments.push({ node: input, textContent: sourcePlaceholders.get(input) });
     if (!pinScreen) segments.push({ node: null, textContent: referenceStatus });
     let complete = true;
@@ -210,14 +203,15 @@ const translateHub = async () => {
     if (version === translationVersion) {
       const translated = new Map();
       for (const { node, textContent } of segments) translated.set(node, (translated.get(node) || "") + (translationCache.get(`${activeLanguage}\0${textContent}`) || textContent));
+      setTranslationStatus(complete ? (pinScreen ? "" : translated.get(null)) : translated.get(failureStatusNode), !complete);
       for (const [node, value] of translated) {
-        if (node === null) setTranslationStatus(complete ? value : "Some text could not be translated. Please retry.", !complete);
-        else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) node.placeholder = value;
+        if (node === null || node === failureStatusNode) continue;
+        if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) node.placeholder = value;
         else node.textContent = value;
       }
     }
   } catch (error) {
-    if (version === translationVersion) setTranslationStatus(error instanceof Error ? error.message : "Translation is unavailable. Please try again.", true);
+    if (version === translationVersion) setTranslationStatus(translationCache.get(`${activeLanguage}\0${translationFailureStatus}`) || translationFailureStatus, true);
   }
 };
 
