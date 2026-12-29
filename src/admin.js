@@ -527,6 +527,7 @@ const openInquiry = (id) => {
   $("#manage-notes").value = item.internalNotes || "";
   setMessage($("#management-message"), "");
   const thread = messageThreads.find((candidate) => candidate.inquiryId === item.id);
+  $("#client-hub-main-email").textContent = item.email || thread?.clientEmail || "Not set";
   $("#client-hub-additional-emails").value = (thread?.additionalEmails || []).join("\n");
   $("#save-client-hub-emails").disabled = !thread;
   $("#invite-client-hub-emails").disabled = !thread || !(thread.additionalEmails || []).length;
@@ -1614,7 +1615,9 @@ const updateAdditionalHubEmails = async (invite = false) => {
   const status = $("#conversation-link-message");
   const field = $("#client-hub-additional-emails");
   const emails = field.value.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean);
-  if (emails.length > 20) return setMessage(status, "Enter up to 20 additional emails.");
+  const mainEmail = $("#client-hub-main-email").textContent.trim().toLowerCase();
+  if ([...new Set(emails.map((email) => email.toLowerCase()))].filter((email) => email !== mainEmail).length > 3)
+    return setMessage(status, "Enter up to 3 additional emails.");
   if (invite && !window.confirm(`Email the private Client Hub link to ${emails.length} additional recipient${emails.length === 1 ? "" : "s"}? They will need the PIN from the main contact.`)) return;
   const buttons = [$("#save-client-hub-emails"), $("#invite-client-hub-emails")];
   buttons.forEach((button) => { button.disabled = true; });
