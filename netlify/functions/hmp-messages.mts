@@ -535,16 +535,18 @@ export const createMessagesHandler = ({getUserFn = getUser, databaseFactory = ge
     if (conversation.revoked_at || conversation.archived_at || conversation.deleted_at || !(Date.parse(conversation.token_expires_at) > Date.now()))
       return json({ error: "Restore an active Client Hub link first" }, 409);
     if (action === "save-additional-emails") {
-      if (!Array.isArray(body.emails) || body.emails.length > 20) return json({ error: "Enter up to 20 email addresses" }, 400);
+      if (!Array.isArray(body.emails) || body.emails.length > 20) return json({ error: "Enter up to 3 additional email addresses" }, 400);
       const emails = body.emails.map((value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "");
       if (emails.some((value: string) => value.length > 320 || !emailPattern.test(value))) return json({ error: "Enter valid email addresses" }, 400);
       const unique = [...new Set(emails)].filter((value) => value !== String(inquiry.email || "").trim().toLowerCase());
+      if (unique.length > 3) return json({ error: "Enter up to 3 additional email addresses" }, 400);
       const { error } = await client.from("hmp_client_conversations").update({ additional_emails: unique, updated_at: new Date().toISOString() }).eq("id", conversation.id);
       if (error) return json({ error: "Additional emails could not be saved" }, 502);
       return json({ ok: true, additionalEmails: unique });
     }
     const emails = Array.isArray(conversation.additional_emails) ? conversation.additional_emails : [];
     if (!emails.length) return json({ error: "Save additional emails first" }, 400);
+    if (emails.length > 3) return json({ error: "Keep up to 3 additional emails before sending links" }, 400);
     const token = conversationToken(conversation.id, conversation.token_nonce);
     const pinId = portalPinId(`message:${conversation.id}`, token);
     const { data: pinRecord, error: pinError } = await client.from("hmp_client_portal_pins").select("pin_hash").eq("id", pinId).maybeSingle();

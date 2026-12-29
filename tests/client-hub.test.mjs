@@ -89,6 +89,15 @@ test("additional Client Hub links require the main contact's PIN before emailing
   assert.equal(saved.status,200);
   assert.deepEqual((await saved.json()).additionalEmails,["guest@example.test"]);
   assert.deepEqual(hub.additional_emails,["guest@example.test"]);
+  const three = await h(request({action:"save-additional-emails",inquiryId,emails:["one@example.test","two@example.test","three@example.test","client@example.test"]}));
+  assert.equal(three.status,200);
+  assert.deepEqual((await three.json()).additionalEmails,["one@example.test","two@example.test","three@example.test"]);
+  const four = await h(request({action:"save-additional-emails",inquiryId,emails:["one@example.test","two@example.test","three@example.test","four@example.test"]}));
+  assert.equal(four.status,400);
+  assert.deepEqual(hub.additional_emails,["one@example.test","two@example.test","three@example.test"]);
+  hub.additional_emails=["one@example.test","two@example.test","three@example.test","four@example.test"];
+  assert.equal((await h(request({action:"invite-additional-emails",inquiryId}))).status,400);
+  hub.additional_emails=["one@example.test","two@example.test","three@example.test"];
   assert.equal((await h(request({action:"invite-additional-emails",inquiryId}))).status,409);
   const token = conversationToken(conversationId,hub.token_nonce);
   db.rows.hmp_client_portal_pins.push({id:portalPinId(`message:${conversationId}`,token),pin_hash:"already-set"});
@@ -97,7 +106,7 @@ test("additional Client Hub links require the main contact's PIN before emailing
   const sent=[];
   const invite = await handler(db,{email:"admin@example.test"},async (_url, options) => { sent.push(JSON.parse(options.body)); return {ok:true}; })(request({action:"invite-additional-emails",inquiryId}));
   assert.equal(invite.status,200);
-  assert.deepEqual(sent.map((entry)=>entry.to),[["guest@example.test"]]);
+  assert.deepEqual(sent.map((entry)=>entry.to),[["one@example.test"],["two@example.test"],["three@example.test"]]);
   assert.match(sent[0].html,/get the 6-digit PIN directly from the main client contact/);
   assert.ok(!sent[0].html.includes("choose your own 6-digit PIN"));
   delete settings.RESEND_API_KEY;
