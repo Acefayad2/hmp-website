@@ -35,6 +35,17 @@ test("public footers omit admin login and the build does not reinsert it", () =>
   assert.doesNotMatch(read("scripts/build-admin.mjs"), /Admin login|withAdminAccess/);
 });
 
+test("language assistance is appended to the footer without top positioning", () => {
+  const script = read("public-language.js");
+  const css = read("public-language.css");
+  assert.match(script, /document\.querySelector\("footer"\).*\.append\(bar\)/);
+  assert.doesNotMatch(script, /document\.body\.prepend\(bar\)/);
+  assert.doesNotMatch(css, /(?:^|\n)\s*(?:top|right|left):/);
+  for (const page of ["index.html", "about.html", "guest-seating.html", "money-table.html", "inquiry.html", "service-option.html", "privacy.html"]) {
+    assert.match(read(page), /<footer\b[\s\S]*?<\/footer>/, page);
+  }
+});
+
 test("admin and dashboard routes remain packaged with their existing entry points", () => {
   const build = read("scripts/build-admin.mjs");
   assert.match(build, /copyFile\("admin\.html",/);
