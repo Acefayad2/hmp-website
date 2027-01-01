@@ -35,7 +35,7 @@ if (path) {
     option.textContent = `${local} · ${english}`;
     selector.append(option);
   }
-  document.body.prepend(bar);
+  (document.querySelector("footer") || document.body).append(bar);
   const skip = "script, style, noscript, svg, .language-assistance, [translate='no'], [contenteditable], option";
   const entries = [];
   const seenText = new WeakSet();

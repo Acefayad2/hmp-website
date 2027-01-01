@@ -1,13 +1,12 @@
 .language-assistance {
-  position: absolute;
-  z-index: 39;
-  top: 128px;
-  right: max(2vw, 16px);
-  display: inline-flex;
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .5rem;
-  max-width: calc(100vw - 32px);
+  width: 100%;
+  margin-top: 1rem;
   padding: .5rem .75rem;
   background: #f9f3ed;
   color: #604344;
@@ -33,9 +32,6 @@
 .language-assistance__status:empty { display: none; }
 @media (max-width: 600px) {
   .language-assistance {
-    top: 116px;
-    right: 20px;
-    left: 20px;
     justify-content: space-between;
     flex-wrap: wrap;
   }

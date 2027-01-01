@@ -21,11 +21,16 @@ test("removed service directory and legacy accessory URLs redirect to the homepa
   assert.ok(redirects.indexOf('/services/celebration-accessories/*') < redirects.indexOf('/services/:category/:offering'));
 });
 
-test("Our Moments precedes Inquire in every public navigation", () => {
-  for (const file of ["index.html", "about.html", "guest-seating.html", "money-table.html", "inquiry.html", "service-option.html", "privacy.html", "404.html", "blog.html"]) {
+test("Our Moments stays out of public navigation and build until launch", () => {
+  for (const file of ["index.html", "about.html", "guest-seating.html", "money-table.html", "inquiry.html", "service-option.html", "privacy.html", "404.html"]) {
     const nav = read(file).match(/<nav\b[^>]*aria-label="Main navigation"[^>]*>[\s\S]*?<\/nav>/)?.[0] || "";
-    assert.ok(nav.includes("Our Moments"), `${file} must link to Our Moments`);
+    assert.doesNotMatch(nav, /Our Moments|href=["']\/blog(?:\.html)?["']/i, file);
     assert.ok(nav.includes("Inquire"), `${file} must link to Inquire`);
-    assert.ok(nav.indexOf("Our Moments") < nav.indexOf("Inquire"), `${file} must put Our Moments before Inquire`);
   }
+  const redirects = read("netlify.toml");
+  for (const path of ["/blog", "/blog.html"]) {
+    assert.ok(redirects.includes(`from = "${path}"\n  to = "/"\n  status = 302\n  force = true`));
+  }
+  assert.doesNotMatch(read("scripts/build-admin.mjs"), /"blog\.(?:html|css|js)"/);
+  assert.doesNotMatch(read("sitemap.xml"), /hmpeds\.com\/blog/);
 });

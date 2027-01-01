@@ -55,6 +55,18 @@
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 [[redirects]]
+  from = "/blog"
+  to = "/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/blog.html"
+  to = "/"
+  status = 302
+  force = true
+
+[[redirects]]
   from = "/celebration-accessories"
   to = "/#services"
   status = 301
